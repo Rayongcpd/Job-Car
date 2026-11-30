@@ -123,17 +123,25 @@ const AppState = {
         document.addEventListener('click', (e) => {
             const mobileNav = document.getElementById('mobileNav');
             if (mobileNav && mobileNav.classList.contains('show')) {
-                if (!mobileNav.contains(e.target) && !e.target.closest('.topbar-toggle')) {
-                    mobileNav.classList.remove('show');
+                if (
+                    !mobileNav.contains(e.target) &&
+                    !e.target.closest('.topbar-toggle') &&
+                    !e.target.closest('#mobileMoreTabBtn') &&
+                    !e.target.closest('.topbar-user')
+                ) {
+                    closeMobileNav();
                 }
             }
         });
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
-                const mobileNav = document.getElementById('mobileNav');
-                if (mobileNav) mobileNav.classList.remove('show');
+                closeMobileNav();
             }
         });
+
+        // Initialize PWA & Mobile Native UX Gestures
+        PWAManager.init();
+        MobileNativeUX.init();
 
         showApp();
     }
@@ -2572,16 +2580,27 @@ const Calendar = {
         document.getElementById('calendarGrid').innerHTML = html;
     },
 
+    /** Animate calendar grid on month switch */
+    animateGrid(cls) {
+        const grid = document.getElementById('calendarGrid');
+        if (!grid) return;
+        grid.classList.remove('swipe-prev', 'swipe-next');
+        void grid.offsetWidth; // trigger reflow
+        grid.classList.add(cls);
+    },
+
     /** Navigate to previous month */
     prev() {
         this.currentDate.setMonth(this.currentDate.getMonth() - 1);
         this.render();
+        this.animateGrid('swipe-prev');
     },
 
     /** Navigate to next month */
     next() {
         this.currentDate.setMonth(this.currentDate.getMonth() + 1);
         this.render();
+        this.animateGrid('swipe-next');
     },
 
     /** Go back to today */
@@ -2882,9 +2901,26 @@ function showApp() {
         document.getElementById('userAvatar').textContent = (user.name || 'U').charAt(0);
         document.getElementById('userAvatar').style.fontSize = '14px';
 
+        // Sync Mobile Native Profile Sheet
+        const sheetName = document.getElementById('mobileSheetUserName');
+        const sheetRole = document.getElementById('mobileSheetUserRole');
+        const sheetAvatar = document.getElementById('mobileSheetAvatar');
+        const sheetAuthBtn = document.getElementById('mobileSheetAuthBtn');
+        if (sheetName) sheetName.textContent = user.name;
+        if (sheetRole) sheetRole.textContent = user.role;
+        if (sheetAvatar) sheetAvatar.textContent = (user.name || 'U').charAt(0);
+        if (sheetAuthBtn) {
+            sheetAuthBtn.classList.add('is-logout');
+            sheetAuthBtn.innerHTML = '<i data-lucide="log-out" style="width:18px;height:18px;"></i><span>ออกจากระบบ</span>';
+        }
+
         // Auth button -> Logout
         authLink.className = 'btn-ghost';
         authLink.innerHTML = '<i data-lucide="log-out" style="width:16px;height:16px;"></i><span class="d-none d-md-inline">ออกจากระบบ</span>';
+
+        document.querySelectorAll('.guest-only').forEach(el => {
+            el.style.setProperty('display', 'none', 'important');
+        });
 
         document.querySelectorAll('.admin-only').forEach(el => {
             if (AppState.isAdmin()) {
@@ -2923,9 +2959,25 @@ function showApp() {
         document.getElementById('userAvatar').innerHTML = '<i data-lucide="user" style="width:16px;height:16px;"></i>';
         document.getElementById('userAvatar').style.fontSize = '';
 
+        // Sync Mobile Native Profile Sheet for Guest
+        const sheetName = document.getElementById('mobileSheetUserName');
+        const sheetRole = document.getElementById('mobileSheetUserRole');
+        const sheetAvatar = document.getElementById('mobileSheetAvatar');
+        const sheetAuthBtn = document.getElementById('mobileSheetAuthBtn');
+        if (sheetName) sheetName.textContent = 'ผู้เยี่ยมชม';
+        if (sheetRole) sheetRole.textContent = 'บุคคลทั่วไป';
+        if (sheetAvatar) sheetAvatar.innerHTML = '<i data-lucide="user" style="width:18px;height:18px;"></i>';
+        if (sheetAuthBtn) {
+            sheetAuthBtn.classList.remove('is-logout');
+            sheetAuthBtn.innerHTML = '<i data-lucide="log-in" style="width:18px;height:18px;"></i><span>เข้าสู่ระบบเจ้าหน้าที่</span>';
+        }
+
         authLink.className = 'btn-ghost';
         authLink.innerHTML = '<i data-lucide="log-in" style="width:16px;height:16px;"></i><span class="d-none d-md-inline">เข้าสู่ระบบ</span>';
 
+        document.querySelectorAll('.guest-only').forEach(el => {
+            el.style.setProperty('display', 'flex', 'important');
+        });
         document.querySelectorAll('.admin-only').forEach(el => {
             el.style.setProperty('display', 'none', 'important');
         });
@@ -2959,15 +3011,24 @@ function showApp() {
 
 /** Navigate between pages */
 function navigateTo(page) {
-    // Update nav links (both desktop and mobile)
-    document.querySelectorAll('.topbar-nav-item').forEach(el => el.classList.remove('active'));
+    // Update nav links (desktop topbar, mobile bottom tab bar, and mobile sheet)
+    document.querySelectorAll('.topbar-nav-item, .mobile-tab-item').forEach(el => el.classList.remove('active'));
     const activeLinks = document.querySelectorAll(`[data-page="${page}"]`);
     activeLinks.forEach(el => el.classList.add('active'));
+
+    // Highlight "เมนู" tab when viewing secondary superadmin pages on mobile
+    if (page === 'logs' || page === 'users') {
+        const moreTab = document.getElementById('mobileMoreTabBtn');
+        if (moreTab) moreTab.classList.add('active');
+    }
 
     // Show target page
     document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active-page'));
     const targetPage = document.getElementById(`page-${page}`);
     if (targetPage) targetPage.classList.add('active-page');
+
+    // Scroll cleanly to top on tab switch (Native App behavior)
+    window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
 
     // Load data for the page
     switch (page) {
@@ -2991,15 +3052,39 @@ function navigateTo(page) {
             break;
     }
 
-    // Close mobile nav
-    const mobileNav = document.getElementById('mobileNav');
-    if (mobileNav) mobileNav.classList.remove('show');
+    // Close mobile nav sheet
+    closeMobileNav();
 }
 
-/** Toggle mobile navigation drawer */
+/** Toggle mobile navigation bottom sheet */
 function toggleMobileNav() {
     const mobileNav = document.getElementById('mobileNav');
-    if (mobileNav) mobileNav.classList.toggle('show');
+    const backdrop = document.getElementById('mobileNavBackdrop');
+    if (!mobileNav) return;
+
+    const willOpen = !mobileNav.classList.contains('show');
+    if (willOpen) {
+        mobileNav.style.transform = '';
+        mobileNav.classList.add('show');
+        if (backdrop) backdrop.classList.add('show');
+        document.body.style.overflow = 'hidden';
+    } else {
+        closeMobileNav();
+    }
+}
+
+/** Explicitly close mobile navigation bottom sheet */
+function closeMobileNav() {
+    const mobileNav = document.getElementById('mobileNav');
+    const backdrop = document.getElementById('mobileNavBackdrop');
+    if (mobileNav) {
+        mobileNav.classList.remove('show');
+        mobileNav.style.transform = '';
+    }
+    if (backdrop) backdrop.classList.remove('show');
+    if (!document.querySelector('.modal.show')) {
+        document.body.style.overflow = '';
+    }
 }
 
 /** Show toast notification */
@@ -3240,7 +3325,8 @@ const ThemeModule = {
     },
 
     apply(theme) {
-        if (theme === 'dark') {
+        const isDark = theme === 'dark';
+        if (isDark) {
             document.documentElement.setAttribute('data-theme', 'dark');
         } else {
             document.documentElement.removeAttribute('data-theme');
@@ -3249,10 +3335,20 @@ const ThemeModule = {
         // Save to localStorage
         localStorage.setItem('oms-theme', theme);
 
+        // Sync PWA status-bar / browser theme-color for seamless Native App top bar
+        const metaTheme = document.getElementById('metaThemeColor');
+        if (metaTheme) metaTheme.setAttribute('content', isDark ? '#16161a' : '#f6f4ef');
+
+        const metaAppleBar = document.getElementById('metaAppleStatusBar');
+        if (metaAppleBar) metaAppleBar.setAttribute('content', isDark ? 'black-translucent' : 'default');
+
+        // Sync Mobile Sheet Theme Badge
+        const sheetBadge = document.getElementById('mobileSheetThemeBadge');
+        if (sheetBadge) sheetBadge.textContent = isDark ? 'มืด' : 'สว่าง';
+
         // Update toggle button icon
         const btn = document.getElementById('themeToggleBtn');
         if (btn) {
-            const isDark = theme === 'dark';
             btn.innerHTML = `<i data-lucide="${isDark ? 'sun' : 'moon'}" style="width:16px;height:16px;" id="themeToggleIcon"></i>`;
             btn.title = isDark ? 'เปลี่ยนเป็นโหมดสว่าง (Light Mode)' : 'เปลี่ยนเป็นโหมดมืด (Dark Mode)';
             if (window.lucide) {
@@ -4084,5 +4180,393 @@ const UserManager = {
         } else {
             showToast(result.error || 'ลบผู้ใช้ไม่สำเร็จ', 'error');
         }
+    }
+};
+
+// ============================================================
+// 📲 PWA MANAGER (Service Worker & Install Experience)
+// ============================================================
+const PWAManager = {
+    deferredPrompt: null,
+    DISMISS_COOLDOWN_MS: 7 * 24 * 60 * 60 * 1000, // 7 days
+
+    isStandalone() {
+        return (
+            (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+            window.navigator.standalone === true
+        );
+    },
+
+    isIos() {
+        const ua = window.navigator.userAgent || '';
+        return (
+            /iphone|ipad|ipod/i.test(ua) ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+        );
+    },
+
+    isMobileViewport() {
+        return window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
+    },
+
+    init() {
+        // 1. Register Service Worker on HTTP/HTTPS origins
+        if (
+            'serviceWorker' in navigator &&
+            (location.protocol === 'https:' || location.protocol === 'http:')
+        ) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch((err) => {
+                    console.warn('[PWA] Service Worker registration skipped:', err.message);
+                });
+            });
+        }
+
+        if (this.isStandalone()) {
+            this.hideAllInstallPrompts();
+            return;
+        }
+
+        // 2. Capture Chrome/Android install prompt
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            this.deferredPrompt = e;
+            this.updateInstallUI();
+        });
+
+        // 3. Support iOS Safari Add-to-Home-Screen guide
+        if (this.isIos()) {
+            this.updateInstallUI();
+        }
+
+        // 4. Handle successful installation
+        window.addEventListener('appinstalled', () => {
+            this.deferredPrompt = null;
+            this.hideAllInstallPrompts();
+            showToast('ติดตั้งแอป CPD-RAYONG ลงหน้าจอมือถือเรียบร้อยแล้ว', 'success');
+        });
+
+        // Re-check banner visibility on viewport resize
+        window.addEventListener('resize', () => this.updateInstallUI());
+    },
+
+    isRecentlyDismissed() {
+        try {
+            const ts = Number(localStorage.getItem('omsPwaDismissedAt') || 0);
+            return ts > 0 && Date.now() - ts < this.DISMISS_COOLDOWN_MS;
+        } catch (e) {
+            return false;
+        }
+    },
+
+    updateInstallUI() {
+        const banner = document.getElementById('pwaInstallBanner');
+        const sheetBtn = document.getElementById('mobileSheetInstallBtn');
+
+        if (this.isStandalone()) {
+            this.hideAllInstallPrompts();
+            return;
+        }
+
+        const canInstall = Boolean(this.deferredPrompt) || this.isIos();
+        if (sheetBtn) {
+            sheetBtn.style.display = canInstall ? 'flex' : 'none';
+        }
+
+        if (banner) {
+            if (canInstall && this.isMobileViewport() && !this.isRecentlyDismissed()) {
+                banner.style.display = 'flex';
+                if (window.lucide) lucide.createIcons();
+            } else {
+                banner.style.display = 'none';
+            }
+        }
+    },
+
+    hideAllInstallPrompts() {
+        const banner = document.getElementById('pwaInstallBanner');
+        const sheetBtn = document.getElementById('mobileSheetInstallBtn');
+        if (banner) banner.style.display = 'none';
+        if (sheetBtn) sheetBtn.style.display = 'none';
+    },
+
+    async triggerInstall() {
+        if (this.deferredPrompt) {
+            this.deferredPrompt.prompt();
+            const choice = await this.deferredPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+                this.deferredPrompt = null;
+                this.hideAllInstallPrompts();
+            }
+            return;
+        }
+
+        if (this.isIos()) {
+            const modalEl = document.getElementById('iosInstallModal');
+            if (modalEl) {
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                if (window.lucide) lucide.createIcons();
+            }
+            return;
+        }
+
+        showToast('แตะเมนูเบราว์เซอร์ แล้วเลือก "ติดตั้งแอป" หรือ "เพิ่มไปยังหน้าจอหลัก"', 'info');
+    },
+
+    dismissBanner() {
+        try {
+            localStorage.setItem('omsPwaDismissedAt', String(Date.now()));
+        } catch (e) {}
+        const banner = document.getElementById('pwaInstallBanner');
+        if (banner) banner.style.display = 'none';
+    }
+};
+
+// ============================================================
+// 📱 MOBILE NATIVE UX GESTURES (Swipe, Sheet Drag & Pull-to-Refresh)
+// ============================================================
+const MobileNativeUX = {
+    isRefreshing: false,
+
+    init() {
+        this.initTopbarAvatarSheetTrigger();
+        this.initCalendarSwipe();
+        this.initMobileSheetSwipeToClose();
+        this.initModalBottomSheetSwipe();
+        this.initPullToRefresh();
+    },
+
+    /** Tapping top-right profile avatar on mobile opens the Account & Menu Bottom Sheet */
+    initTopbarAvatarSheetTrigger() {
+        const userPill = document.querySelector('.topbar-user');
+        if (!userPill) return;
+        userPill.addEventListener('click', () => {
+            if (window.matchMedia('(max-width: 860px)').matches) {
+                toggleMobileNav();
+            }
+        });
+    },
+
+    /** Swipe Left / Right on Calendar Grid to switch months like a Native Calendar App */
+    initCalendarSwipe() {
+        const grid = document.getElementById('calendarGrid');
+        if (!grid) return;
+
+        let startX = 0;
+        let startY = 0;
+
+        grid.addEventListener('touchstart', (e) => {
+            if (e.touches.length !== 1) return;
+            startX = e.touches[0].clientX;
+            startY = e.touches[0].clientY;
+        }, { passive: true });
+
+        grid.addEventListener('touchend', (e) => {
+            if (!startX || e.changedTouches.length !== 1) return;
+            const scrollWrap = grid.closest('.calendar-container-scroll');
+            // Skip month swipe if user has set custom wide min-width causing horizontal scroll
+            if (scrollWrap && scrollWrap.scrollWidth > scrollWrap.clientWidth + 6) {
+                startX = 0;
+                return;
+            }
+
+            const dx = e.changedTouches[0].clientX - startX;
+            const dy = e.changedTouches[0].clientY - startY;
+            startX = 0;
+
+            if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+                if (dx < 0) {
+                    Calendar.next();
+                } else {
+                    Calendar.prev();
+                }
+            }
+        }, { passive: true });
+    },
+
+    /** Drag down on #mobileNav bottom sheet to dismiss naturally */
+    initMobileSheetSwipeToClose() {
+        const sheet = document.getElementById('mobileNav');
+        if (!sheet) return;
+
+        let startY = null;
+        let currentDy = 0;
+
+        sheet.addEventListener('touchstart', (e) => {
+            if (!sheet.classList.contains('show') || e.touches.length !== 1) return;
+            if (sheet.scrollTop > 2) return;
+            startY = e.touches[0].clientY;
+            currentDy = 0;
+        }, { passive: true });
+
+        sheet.addEventListener('touchmove', (e) => {
+            if (startY === null) return;
+            const dy = e.touches[0].clientY - startY;
+            if (dy > 0 && sheet.scrollTop <= 0) {
+                currentDy = dy;
+                sheet.style.transition = 'none';
+                sheet.style.transform = `translateY(${dy}px)`;
+            }
+        }, { passive: true });
+
+        sheet.addEventListener('touchend', () => {
+            if (startY === null) return;
+            sheet.style.transition = '';
+            if (currentDy > 72) {
+                closeMobileNav();
+            } else {
+                sheet.style.transform = '';
+            }
+            startY = null;
+            currentDy = 0;
+        }, { passive: true });
+    },
+
+    /** Drag down on any Bootstrap Modal header on mobile (<= 768px) to dismiss Bottom Sheet */
+    initModalBottomSheetSwipe() {
+        let activeDialog = null;
+        let activeModal = null;
+        let startY = null;
+        let currentDy = 0;
+
+        document.addEventListener('touchstart', (e) => {
+            if (!window.matchMedia('(max-width: 768px)').matches || e.touches.length !== 1) return;
+            const header = e.target.closest('.modal.show .modal-header');
+            if (!header) return;
+            activeModal = header.closest('.modal');
+            activeDialog = activeModal ? activeModal.querySelector('.modal-dialog') : null;
+            if (!activeDialog) return;
+
+            startY = e.touches[0].clientY;
+            currentDy = 0;
+        }, { passive: true });
+
+        document.addEventListener('touchmove', (e) => {
+            if (!activeDialog || startY === null) return;
+            const dy = e.touches[0].clientY - startY;
+            if (dy > 0) {
+                currentDy = dy;
+                activeDialog.style.transition = 'none';
+                activeDialog.style.transform = `translateY(${dy}px)`;
+            }
+        }, { passive: true });
+
+        document.addEventListener('touchend', () => {
+            if (!activeDialog || startY === null) return;
+            const dialogRef = activeDialog;
+            const modalRef = activeModal;
+            dialogRef.style.transition = '';
+
+            if (currentDy > 78 && modalRef) {
+                const instance = bootstrap.Modal.getInstance(modalRef);
+                if (instance) {
+                    modalRef.addEventListener('hidden.bs.modal', () => {
+                        dialogRef.style.transform = '';
+                    }, { once: true });
+                    instance.hide();
+                } else {
+                    dialogRef.style.transform = '';
+                }
+            } else {
+                dialogRef.style.transform = '';
+            }
+
+            activeDialog = null;
+            activeModal = null;
+            startY = null;
+            currentDy = 0;
+        }, { passive: true });
+    },
+
+    /** Pull-to-Refresh gesture when scrolled to the top on mobile */
+    initPullToRefresh() {
+        const indicator = document.getElementById('pullToRefreshIndicator');
+        const icon = document.getElementById('ptrIcon');
+        const spinner = document.getElementById('ptrSpinner');
+        const text = document.getElementById('ptrText');
+        if (!indicator) return;
+
+        let startY = null;
+        let startX = null;
+        let pullDistance = 0;
+
+        document.addEventListener('touchstart', (e) => {
+            if (
+                this.isRefreshing ||
+                !window.matchMedia('(max-width: 860px)').matches ||
+                window.scrollY > 2 ||
+                e.touches.length !== 1 ||
+                document.querySelector('.modal.show') ||
+                document.getElementById('mobileNav')?.classList.contains('show') ||
+                e.target.closest('.table-responsive, .modal, .mobile-nav, .mobile-bottom-nav')
+            ) {
+                startY = null;
+                return;
+            }
+            startY = e.touches[0].clientY;
+            startX = e.touches[0].clientX;
+            pullDistance = 0;
+        }, { passive: true });
+
+        document.addEventListener('touchmove', (e) => {
+            if (startY === null || this.isRefreshing) return;
+            if (window.scrollY > 2) {
+                startY = null;
+                return;
+            }
+            const dy = e.touches[0].clientY - startY;
+            const dx = e.touches[0].clientX - startX;
+
+            // Ignore horizontal swipes (e.g., calendar month swipe)
+            if (Math.abs(dx) > Math.abs(dy)) return;
+
+            if (dy > 18) {
+                pullDistance = Math.min(86, (dy - 18) * 0.45);
+                indicator.classList.add('visible');
+                indicator.style.transform = `translateY(${Math.round(pullDistance - 24)}px)`;
+
+                const isReady = pullDistance >= 54;
+                indicator.classList.toggle('ready', isReady);
+                if (text) text.textContent = isReady ? 'ปล่อยเพื่ออัปเดตข้อมูล' : 'ดึงลงเพื่อรีเฟรช';
+            } else {
+                pullDistance = 0;
+                indicator.classList.remove('visible', 'ready');
+                indicator.style.transform = '';
+            }
+        }, { passive: true });
+
+        document.addEventListener('touchend', async () => {
+            if (startY === null || this.isRefreshing) return;
+            const triggered = pullDistance >= 54;
+            startY = null;
+            pullDistance = 0;
+
+            if (!triggered) {
+                indicator.classList.remove('visible', 'ready');
+                indicator.style.transform = '';
+                return;
+            }
+
+            this.isRefreshing = true;
+            indicator.classList.remove('ready');
+            indicator.classList.add('visible');
+            indicator.style.transform = 'translateY(8px)';
+            if (icon) icon.style.display = 'none';
+            if (spinner) spinner.style.display = 'inline-block';
+            if (text) text.textContent = 'กำลังอัปเดต...';
+
+            try {
+                await refreshCurrentView();
+            } finally {
+                setTimeout(() => {
+                    indicator.classList.remove('visible', 'ready');
+                    indicator.style.transform = '';
+                    if (icon) icon.style.display = '';
+                    if (spinner) spinner.style.display = 'none';
+                    if (text) text.textContent = 'ดึงลงเพื่อรีเฟรช';
+                    this.isRefreshing = false;
+                }, 350);
+            }
+        }, { passive: true });
     }
 };

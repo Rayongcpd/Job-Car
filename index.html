@@ -3,9 +3,20 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="CPD-RAYONG | Office Management System — ระบบข่าวประชาสัมพันธ์และทะเบียนรถราชการ">
+  <meta name="theme-color" id="metaThemeColor" content="#f6f4ef">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" id="metaAppleStatusBar" content="default">
+  <meta name="apple-mobile-web-app-title" content="CPD-RAYONG">
+  <meta name="format-detection" content="telephone=no">
   <title>CPD-RAYONG | Office Management System</title>
+
+  <!-- PWA Manifest & App Icons -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 
   <!-- Bootstrap 5 -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -27,6 +38,15 @@
 
   <!-- ============ TOAST CONTAINER ============ -->
   <div id="toastContainer" class="toast-container"></div>
+
+  <!-- ============ NATIVE MOBILE PULL-TO-REFRESH INDICATOR ============ -->
+  <div id="pullToRefreshIndicator" class="ptr-indicator" aria-hidden="true">
+    <div class="ptr-pill">
+      <i data-lucide="arrow-down" id="ptrIcon" class="ptr-icon"></i>
+      <span class="spinner-border spinner-border-sm ptr-spinner" id="ptrSpinner" style="display: none;"></span>
+      <span id="ptrText">ดึงลงเพื่อรีเฟรช</span>
+    </div>
+  </div>
 
   <!-- ============ CONNECTION STATUS BANNER (AUTO-RECONNECT) ============ -->
   <div id="connectionBanner" class="connection-banner" style="display: none;">
@@ -108,26 +128,73 @@
       </div>
     </header>
 
-    <!-- Mobile Navigation Drawer -->
-    <nav class="mobile-nav" id="mobileNav">
-      <a href="javascript:void(0)" class="topbar-nav-item active" data-page="calendar" onclick="navigateTo('calendar'); toggleMobileNav();">
-        <i data-lucide="calendar" style="width:18px;height:18px;"></i> ปฏิทิน
-      </a>
-      <a href="javascript:void(0)" class="topbar-nav-item auth-only" style="display: none;" data-page="announcements" onclick="navigateTo('announcements'); toggleMobileNav();">
-        <i data-lucide="clipboard-list" style="width:18px;height:18px;"></i> การปฏิบัติงาน
-      </a>
-      <a href="javascript:void(0)" class="topbar-nav-item auth-only" style="display: none;" data-page="vehicles" onclick="navigateTo('vehicles'); toggleMobileNav();">
-        <i data-lucide="car" style="width:18px;height:18px;"></i> การขอใช้รถ
-      </a>
-      <a href="javascript:void(0)" class="topbar-nav-item admin-only" style="display: none;" data-page="dashboard" onclick="navigateTo('dashboard'); toggleMobileNav();">
-        <i data-lucide="pie-chart" style="width:18px;height:18px;"></i> แดชบอร์ด
-      </a>
-      <a href="javascript:void(0)" class="topbar-nav-item superadmin-only" style="display: none;" data-page="logs" onclick="navigateTo('logs'); toggleMobileNav();">
-        <i data-lucide="history" style="width:18px;height:18px;"></i> บันทึกระบบ
-      </a>
-      <a href="javascript:void(0)" class="topbar-nav-item superadmin-only" style="display: none;" data-page="users" onclick="navigateTo('users'); toggleMobileNav();">
-        <i data-lucide="shield-check" style="width:18px;height:18px;"></i> จัดการ Admin
-      </a>
+    <!-- Mobile Sheet Backdrop -->
+    <div class="mobile-nav-backdrop" id="mobileNavBackdrop" onclick="closeMobileNav()"></div>
+
+    <!-- Mobile Navigation Bottom Sheet -->
+    <nav class="mobile-nav" id="mobileNav" aria-label="เมนูแอปพลิเคชัน">
+      <div class="mobile-sheet-handle-wrap" id="mobileNavHandle">
+        <div class="mobile-sheet-handle"></div>
+      </div>
+
+      <!-- Native Profile Card inside Sheet -->
+      <div class="mobile-sheet-profile">
+        <div class="mobile-sheet-avatar" id="mobileSheetAvatar">
+          <i data-lucide="user" style="width:18px;height:18px;"></i>
+        </div>
+        <div class="mobile-sheet-user-meta">
+          <div class="mobile-sheet-user-name" id="mobileSheetUserName">ผู้เยี่ยมชม</div>
+          <div class="mobile-sheet-user-role" id="mobileSheetUserRole">บุคคลทั่วไป</div>
+        </div>
+        <button type="button" class="btn-ghost mobile-sheet-close-btn" onclick="closeMobileNav()" aria-label="ปิดเมนู">
+          <i data-lucide="x" style="width:18px;height:18px;"></i>
+        </button>
+      </div>
+
+      <div class="mobile-sheet-section-label">เมนูหลัก</div>
+      <div class="mobile-sheet-group">
+        <a href="javascript:void(0)" class="topbar-nav-item active" data-page="calendar" onclick="navigateTo('calendar'); closeMobileNav();">
+          <i data-lucide="calendar" style="width:18px;height:18px;"></i> ปฏิทิน
+        </a>
+        <a href="javascript:void(0)" class="topbar-nav-item auth-only" style="display: none;" data-page="announcements" onclick="navigateTo('announcements'); closeMobileNav();">
+          <i data-lucide="clipboard-list" style="width:18px;height:18px;"></i> การปฏิบัติงาน
+        </a>
+        <a href="javascript:void(0)" class="topbar-nav-item auth-only" style="display: none;" data-page="vehicles" onclick="navigateTo('vehicles'); closeMobileNav();">
+          <i data-lucide="car" style="width:18px;height:18px;"></i> การขอใช้รถ
+        </a>
+        <a href="javascript:void(0)" class="topbar-nav-item admin-only" style="display: none;" data-page="dashboard" onclick="navigateTo('dashboard'); closeMobileNav();">
+          <i data-lucide="pie-chart" style="width:18px;height:18px;"></i> แดชบอร์ด
+        </a>
+        <a href="javascript:void(0)" class="topbar-nav-item superadmin-only" style="display: none;" data-page="logs" onclick="navigateTo('logs'); closeMobileNav();">
+          <i data-lucide="history" style="width:18px;height:18px;"></i> บันทึกระบบ
+        </a>
+        <a href="javascript:void(0)" class="topbar-nav-item superadmin-only" style="display: none;" data-page="users" onclick="navigateTo('users'); closeMobileNav();">
+          <i data-lucide="shield-check" style="width:18px;height:18px;"></i> จัดการ Admin
+        </a>
+      </div>
+
+      <div class="mobile-sheet-section-label">การตั้งค่าและบัญชี</div>
+      <div class="mobile-sheet-group">
+        <button type="button" class="mobile-sheet-action admin-only" id="mobileSheetSettingsBtn" style="display: none;" onclick="closeMobileNav(); Settings.showModal();">
+          <i data-lucide="sliders" style="width:18px;height:18px;"></i>
+          <span>ตั้งค่าระบบ / จัดการรถและคนขับ</span>
+          <i data-lucide="chevron-right" class="ms-auto mobile-sheet-chevron" style="width:16px;height:16px;"></i>
+        </button>
+        <button type="button" class="mobile-sheet-action" onclick="toggleTheme()">
+          <i data-lucide="sun-moon" style="width:18px;height:18px;"></i>
+          <span id="mobileSheetThemeText">สลับโหมดสี (สว่าง / มืด)</span>
+          <span class="mobile-sheet-pill ms-auto" id="mobileSheetThemeBadge">สว่าง</span>
+        </button>
+        <button type="button" class="mobile-sheet-action" id="mobileSheetInstallBtn" style="display: none;" onclick="closeMobileNav(); PWAManager.triggerInstall();">
+          <i data-lucide="smartphone" style="width:18px;height:18px;color:var(--accent-primary);"></i>
+          <span>ติดตั้งแอปลงหน้าจอมือถือ</span>
+          <span class="mobile-sheet-pill accent ms-auto">PWA</span>
+        </button>
+        <button type="button" class="mobile-sheet-action auth-action" id="mobileSheetAuthBtn" onclick="closeMobileNav(); Auth.checkAuthAction();">
+          <i data-lucide="log-in" style="width:18px;height:18px;"></i>
+          <span>เข้าสู่ระบบ</span>
+        </button>
+      </div>
     </nav>
 
     <!-- Main Content Area -->
@@ -528,9 +595,81 @@
       </div>
 
     </main>
+
+    <!-- ============ PWA INSTALL PROMPT BANNER (MOBILE ONLY) ============ -->
+    <div id="pwaInstallBanner" class="pwa-install-banner" style="display: none;">
+      <img src="icons/icon-192.png" alt="CPD-RAYONG" class="pwa-install-icon">
+      <div class="pwa-install-info">
+        <div class="pwa-install-title">ติดตั้งแอป CPD-RAYONG</div>
+        <div class="pwa-install-desc">เปิดเต็มจอ รวดเร็วเหมือนแอปบนมือถือ</div>
+      </div>
+      <button type="button" class="btn btn-primary-custom btn-sm pwa-install-cta" onclick="PWAManager.triggerInstall()">
+        ติดตั้ง
+      </button>
+      <button type="button" class="pwa-install-close" onclick="PWAManager.dismissBanner()" aria-label="ปิดแถบแนะนำการติดตั้ง">
+        <i data-lucide="x" style="width:15px;height:15px;"></i>
+      </button>
+    </div>
+
+    <!-- ============ NATIVE MOBILE BOTTOM TAB BAR ============ -->
+    <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="แถบนำทางด้านล่าง">
+      <a href="javascript:void(0)" class="mobile-tab-item active" data-page="calendar" onclick="navigateTo('calendar')">
+        <span class="mobile-tab-icon-wrap"><i data-lucide="calendar"></i></span>
+        <span class="mobile-tab-label">ปฏิทิน</span>
+      </a>
+      <a href="javascript:void(0)" class="mobile-tab-item auth-only" style="display: none;" data-page="announcements" onclick="navigateTo('announcements')">
+        <span class="mobile-tab-icon-wrap"><i data-lucide="clipboard-list"></i></span>
+        <span class="mobile-tab-label">ปฏิบัติงาน</span>
+      </a>
+      <a href="javascript:void(0)" class="mobile-tab-item auth-only" style="display: none;" data-page="vehicles" onclick="navigateTo('vehicles')">
+        <span class="mobile-tab-icon-wrap"><i data-lucide="car"></i></span>
+        <span class="mobile-tab-label">ขอใช้รถ</span>
+      </a>
+      <a href="javascript:void(0)" class="mobile-tab-item admin-only" style="display: none;" data-page="dashboard" onclick="navigateTo('dashboard')">
+        <span class="mobile-tab-icon-wrap"><i data-lucide="pie-chart"></i></span>
+        <span class="mobile-tab-label">แดชบอร์ด</span>
+      </a>
+      <button type="button" class="mobile-tab-item guest-only" id="mobileGuestLoginTab" onclick="Auth.checkAuthAction()">
+        <span class="mobile-tab-icon-wrap"><i data-lucide="log-in"></i></span>
+        <span class="mobile-tab-label">เข้าสู่ระบบ</span>
+      </button>
+      <button type="button" class="mobile-tab-item" id="mobileMoreTabBtn" onclick="toggleMobileNav()">
+        <span class="mobile-tab-icon-wrap"><i data-lucide="layout-grid"></i></span>
+        <span class="mobile-tab-label">เมนู</span>
+      </button>
+    </nav>
   </section>
 
   <!-- ============ MODALS ============ -->
+
+  <!-- iOS Add-to-Home-Screen Guide Modal -->
+  <div class="modal fade" id="iosInstallModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header border-0 pb-2">
+          <h5 class="modal-title d-flex align-items-center gap-2">
+            <img src="icons/icon-192.png" alt="CPD-RAYONG" style="width:28px;height:28px;border-radius:7px;">
+            ติดตั้งแอปบน iPhone / iPad
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body pt-2">
+          <p class="small mb-3" style="color:var(--text-secondary);">เพิ่ม <strong>CPD-RAYONG</strong> ไว้บนหน้าจอโฮมเพื่อเข้าใช้งานแบบเต็มจอเหมือนแอปจริงได้ใน 2 ขั้นตอน:</p>
+          <div class="ios-guide-step mb-2">
+            <div class="ios-guide-num">1</div>
+            <div>แตะปุ่ม <strong>แชร์ (Share)</strong> <i data-lucide="share" style="width:15px;height:15px;display:inline;vertical-align:middle;color:var(--accent-primary);"></i> ที่แถบด้านล่างหรือด้านบนของ Safari</div>
+          </div>
+          <div class="ios-guide-step">
+            <div class="ios-guide-num">2</div>
+            <div>เลื่อนลงแล้วแตะเมนู <strong>"เพิ่มไปยังหน้าจอโฮม"</strong> <span style="color:var(--text-tertiary);">(Add to Home Screen)</span> แล้วกด <strong>เพิ่ม</strong></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary-custom w-100" data-bs-dismiss="modal">เข้าใจแล้ว</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Login Modal -->
   <div class="modal fade" id="loginModal" tabindex="-1">
