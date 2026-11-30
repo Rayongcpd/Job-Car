@@ -62,27 +62,27 @@
       </a>
 
       <nav class="topbar-nav">
-        <a class="topbar-nav-item active" data-page="calendar" onclick="navigateTo('calendar')">
+        <a href="javascript:void(0)" class="topbar-nav-item active" data-page="calendar" onclick="navigateTo('calendar')">
           <i data-lucide="calendar" style="width:16px;height:16px;"></i> ปฏิทิน
         </a>
-        <a class="topbar-nav-item auth-only" style="display: none;" data-page="announcements" onclick="navigateTo('announcements')">
+        <a href="javascript:void(0)" class="topbar-nav-item auth-only" style="display: none;" data-page="announcements" onclick="navigateTo('announcements')">
           <i data-lucide="clipboard-list" style="width:16px;height:16px;"></i> การปฏิบัติงาน
         </a>
-        <a class="topbar-nav-item auth-only" style="display: none;" data-page="vehicles" onclick="navigateTo('vehicles')">
+        <a href="javascript:void(0)" class="topbar-nav-item auth-only" style="display: none;" data-page="vehicles" onclick="navigateTo('vehicles')">
           <i data-lucide="car" style="width:16px;height:16px;"></i> การขอใช้รถ
         </a>
-        <a class="topbar-nav-item admin-only" style="display: none;" data-page="dashboard" onclick="navigateTo('dashboard')">
+        <a href="javascript:void(0)" class="topbar-nav-item admin-only" style="display: none;" data-page="dashboard" onclick="navigateTo('dashboard')">
           <i data-lucide="pie-chart" style="width:16px;height:16px;"></i> แดชบอร์ด
         </a>
-        <a class="topbar-nav-item superadmin-only" style="display: none;" data-page="logs" onclick="navigateTo('logs')">
+        <a href="javascript:void(0)" class="topbar-nav-item superadmin-only" style="display: none;" data-page="logs" onclick="navigateTo('logs')">
           <i data-lucide="history" style="width:16px;height:16px;"></i> บันทึกระบบ
         </a>
-        <a class="topbar-nav-item superadmin-only" style="display: none;" data-page="users" onclick="navigateTo('users')">
+        <a href="javascript:void(0)" class="topbar-nav-item superadmin-only" style="display: none;" data-page="users" onclick="navigateTo('users')">
           <i data-lucide="shield-check" style="width:16px;height:16px;"></i> จัดการ Admin
         </a>
       </nav>
 
-      <div style="display:flex;align-items:center;gap:12px;">
+      <div class="topbar-right-actions">
         <div class="topbar-user">
           <div class="topbar-user-info">
             <div class="topbar-user-name" id="userDisplayName">ผู้เยี่ยมชม</div>
@@ -92,17 +92,17 @@
             <i data-lucide="user" style="width:16px;height:16px;"></i>
           </div>
         </div>
-        <button id="authMenuLink" class="btn-ghost" onclick="Auth.checkAuthAction()">
+        <button id="authMenuLink" class="btn-ghost" onclick="Auth.checkAuthAction()" aria-label="เข้าสู่ระบบหรือออกจากระบบ">
           <i data-lucide="log-in" style="width:16px;height:16px;"></i>
           <span class="d-none d-md-inline">เข้าสู่ระบบ</span>
         </button>
-        <button id="themeToggleBtn" class="btn-ghost" onclick="toggleTheme()" title="เปลี่ยนโหมด (Dark/Light)">
+        <button id="themeToggleBtn" class="btn-ghost" onclick="toggleTheme()" title="เปลี่ยนโหมด (Dark/Light)" aria-label="เปลี่ยนโหมดสี">
           <i data-lucide="moon" style="width:16px;height:16px;" id="themeToggleIcon"></i>
         </button>
-        <button id="settingsMenuLink" class="btn-ghost d-none" onclick="Settings.showModal()">
+        <button id="settingsMenuLink" class="btn-ghost d-none" onclick="Settings.showModal()" title="ตั้งค่าระบบ" aria-label="ตั้งค่าระบบ">
           <i data-lucide="settings" style="width:16px;height:16px;"></i>
         </button>
-        <button class="topbar-toggle" onclick="toggleMobileNav()">
+        <button class="topbar-toggle" onclick="toggleMobileNav()" title="เมนู" aria-label="เปิดเมนูนำทาง">
           <i data-lucide="menu" style="width:20px;height:20px;"></i>
         </button>
       </div>
@@ -110,22 +110,22 @@
 
     <!-- Mobile Navigation Drawer -->
     <nav class="mobile-nav" id="mobileNav">
-      <a class="topbar-nav-item active" data-page="calendar" onclick="navigateTo('calendar'); toggleMobileNav();">
+      <a href="javascript:void(0)" class="topbar-nav-item active" data-page="calendar" onclick="navigateTo('calendar'); toggleMobileNav();">
         <i data-lucide="calendar" style="width:18px;height:18px;"></i> ปฏิทิน
       </a>
-      <a class="topbar-nav-item auth-only" style="display: none;" data-page="announcements" onclick="navigateTo('announcements'); toggleMobileNav();">
+      <a href="javascript:void(0)" class="topbar-nav-item auth-only" style="display: none;" data-page="announcements" onclick="navigateTo('announcements'); toggleMobileNav();">
         <i data-lucide="clipboard-list" style="width:18px;height:18px;"></i> การปฏิบัติงาน
       </a>
-      <a class="topbar-nav-item auth-only" style="display: none;" data-page="vehicles" onclick="navigateTo('vehicles'); toggleMobileNav();">
+      <a href="javascript:void(0)" class="topbar-nav-item auth-only" style="display: none;" data-page="vehicles" onclick="navigateTo('vehicles'); toggleMobileNav();">
         <i data-lucide="car" style="width:18px;height:18px;"></i> การขอใช้รถ
       </a>
-      <a class="topbar-nav-item admin-only" style="display: none;" data-page="dashboard" onclick="navigateTo('dashboard'); toggleMobileNav();">
+      <a href="javascript:void(0)" class="topbar-nav-item admin-only" style="display: none;" data-page="dashboard" onclick="navigateTo('dashboard'); toggleMobileNav();">
         <i data-lucide="pie-chart" style="width:18px;height:18px;"></i> แดชบอร์ด
       </a>
-      <a class="topbar-nav-item superadmin-only" style="display: none;" data-page="logs" onclick="navigateTo('logs'); toggleMobileNav();">
+      <a href="javascript:void(0)" class="topbar-nav-item superadmin-only" style="display: none;" data-page="logs" onclick="navigateTo('logs'); toggleMobileNav();">
         <i data-lucide="history" style="width:18px;height:18px;"></i> บันทึกระบบ
       </a>
-      <a class="topbar-nav-item superadmin-only" style="display: none;" data-page="users" onclick="navigateTo('users'); toggleMobileNav();">
+      <a href="javascript:void(0)" class="topbar-nav-item superadmin-only" style="display: none;" data-page="users" onclick="navigateTo('users'); toggleMobileNav();">
         <i data-lucide="shield-check" style="width:18px;height:18px;"></i> จัดการ Admin
       </a>
     </nav>
@@ -142,11 +142,11 @@
         <div class="data-card">
           <div class="calendar-header">
             <div class="calendar-nav-group">
-              <button class="btn btn-outline-custom btn-sm" id="calendarPrevBtn" onclick="Calendar.prev()">
+              <button class="btn btn-outline-custom btn-sm" id="calendarPrevBtn" onclick="Calendar.prev()" title="เดือนก่อนหน้า" aria-label="เดือนก่อนหน้า">
                 <i data-lucide="chevron-left" style="width:16px;height:16px;"></i>
               </button>
               <h4 id="calendarTitle">กุมภาพันธ์ 2569</h4>
-              <button class="btn btn-outline-custom btn-sm" id="calendarNextBtn" onclick="Calendar.next()">
+              <button class="btn btn-outline-custom btn-sm" id="calendarNextBtn" onclick="Calendar.next()" title="เดือนถัดไป" aria-label="เดือนถัดไป">
                 <i data-lucide="chevron-right" style="width:16px;height:16px;"></i>
               </button>
             </div>
@@ -203,7 +203,7 @@
       <div id="page-dashboard" class="page-section">
         <div class="page-header">
           <h3><i data-lucide="pie-chart" class="lucide-lg"></i>แดชบอร์ดสถิติ</h3>
-          <button class="btn btn-outline-secondary btn-sm" onclick="Dashboard.load()">
+          <button class="btn btn-outline-custom btn-sm" id="dashRefreshBtn" onclick="Dashboard.load(true)">
             <i data-lucide="refresh-cw" style="width:14px;height:14px;"></i> รีเฟรชข้อมูล
           </button>
         </div>
@@ -237,8 +237,8 @@
         <div class="row g-3">
           <!-- สถิติการใช้รถราชการ (Pie Chart) -->
           <div class="col-lg-4 col-md-6 mb-3">
-            <div class="data-card p-3 h-100">
-              <h5 class="mb-3 text-secondary" style="font-size: 16px;"><i data-lucide="pie-chart" class="lucide-sm me-2" style="display:inline;vertical-align:middle;"></i>สถิติการใช้รถรายคัน</h5>
+            <div class="data-card p-4 h-100">
+              <h5 class="mb-3" style="font-size: 15.5px; font-weight: 600; color: var(--text-primary);"><i data-lucide="pie-chart" class="lucide-sm me-2" style="display:inline;vertical-align:middle;color:var(--accent-primary);"></i>สถิติการใช้รถรายคัน</h5>
               <div style="position: relative; height:300px;">
                 <canvas id="vehiclePieChart"></canvas>
               </div>
@@ -246,9 +246,9 @@
           </div>
           <!-- สถิติการปฏิบัติงานตามกลุ่มงาน (Bar Chart) -->
           <div class="col-lg-4 col-md-6 mb-3">
-            <div class="data-card p-3 h-100">
-              <h5 class="mb-3 text-secondary" style="font-size: 16px;"><i
-                  data-lucide="bar-chart-3" class="lucide-sm me-2" style="display:inline;vertical-align:middle;"></i>การปฏิบัติงานแบ่งตามกลุ่มงาน</h5>
+            <div class="data-card p-4 h-100">
+              <h5 class="mb-3" style="font-size: 15.5px; font-weight: 600; color: var(--text-primary);"><i
+                  data-lucide="bar-chart-3" class="lucide-sm me-2" style="display:inline;vertical-align:middle;color:var(--accent-primary);"></i>การปฏิบัติงานแบ่งตามกลุ่มงาน</h5>
               <div style="position: relative; height:300px;">
                 <canvas id="annBarChart"></canvas>
               </div>
@@ -256,8 +256,8 @@
           </div>
           <!-- สถิติผู้ขอใช้รถ (Bar Chart) -->
           <div class="col-lg-4 col-md-12 mb-3">
-            <div class="data-card p-3 h-100">
-              <h5 class="mb-3 text-secondary" style="font-size: 16px;"><i data-lucide="users" class="lucide-sm me-2" style="display:inline;vertical-align:middle;"></i>สถิติผู้ขอใช้รถ
+            <div class="data-card p-4 h-100">
+              <h5 class="mb-3" style="font-size: 15.5px; font-weight: 600; color: var(--text-primary);"><i data-lucide="users" class="lucide-sm me-2" style="display:inline;vertical-align:middle;color:var(--accent-secondary);"></i>สถิติผู้ขอใช้รถ
               </h5>
               <div style="position: relative; height:300px;">
                 <canvas id="reqBarChart"></canvas>
@@ -266,9 +266,9 @@
           </div>
           <!-- แนวโน้มรายเดือน (Line Chart) -->
           <div class="col-12">
-            <div class="data-card p-3">
-              <h5 class="mb-3 text-secondary" style="font-size: 16px;"><i
-                  data-lucide="trending-up" class="lucide-sm me-2" style="display:inline;vertical-align:middle;"></i>แนวโน้มการใช้งานระบบ 6 เดือนล่าสุด</h5>
+            <div class="data-card p-4">
+              <h5 class="mb-3" style="font-size: 15.5px; font-weight: 600; color: var(--text-primary);"><i
+                  data-lucide="trending-up" class="lucide-sm me-2" style="display:inline;vertical-align:middle;color:var(--accent-primary);"></i>แนวโน้มการใช้งานระบบ 6 เดือนล่าสุด</h5>
               <div style="position: relative; height:300px; width:100%;">
                 <canvas id="monthlyTrendChart"></canvas>
               </div>
@@ -285,12 +285,12 @@
             <button class="btn btn-success btn-sm admin-only" onclick="ExportUtils.exportToExcel('announcements')">
               <i data-lucide="file-spreadsheet" style="width:14px;height:14px;"></i> ดาวน์โหลด Excel
             </button>
-            <button class="btn btn-outline-secondary btn-sm admin-only"
+            <button class="btn btn-outline-custom btn-sm admin-only"
               onclick="ExportUtils.printTable('announcements')">
               <i data-lucide="printer" style="width:14px;height:14px;"></i> พิมพ์หน้าเว็บ
             </button>
-            <button class="btn btn-primary-custom admin-only" onclick="Announcements.showAdd()">
-              <i data-lucide="plus" style="width:16px;height:16px;"></i> เพิ่มงานใหม่
+            <button class="btn btn-primary-custom btn-sm admin-only" onclick="Announcements.showAdd()">
+              <i data-lucide="plus" style="width:15px;height:15px;"></i> เพิ่มงานใหม่
             </button>
           </div>
         </div>
@@ -355,11 +355,11 @@
             <button class="btn btn-success btn-sm admin-only" onclick="ExportUtils.exportToExcel('vehicles')">
               <i data-lucide="file-spreadsheet" style="width:14px;height:14px;"></i> ดาวน์โหลด Excel
             </button>
-            <button class="btn btn-outline-secondary btn-sm admin-only" onclick="ExportUtils.printTable('vehicles')">
+            <button class="btn btn-outline-custom btn-sm admin-only" onclick="ExportUtils.printTable('vehicles')">
               <i data-lucide="printer" style="width:14px;height:14px;"></i> พิมพ์หน้าเว็บ
             </button>
-            <button class="btn btn-primary-custom admin-only" onclick="VehicleLogs.showAdd()">
-              <i data-lucide="plus" style="width:16px;height:16px;"></i> เพิ่มบันทึก
+            <button class="btn btn-primary-custom btn-sm admin-only" onclick="VehicleLogs.showAdd()">
+              <i data-lucide="plus" style="width:15px;height:15px;"></i> เพิ่มบันทึก
             </button>
           </div>
         </div>
@@ -596,7 +596,7 @@
             <div class="col-md-6">
               <label class="form-label" style="color:var(--text-secondary)">เวลา (24 ชม.)</label>
               <div class="input-group">
-                <select class="form-select" id="annTimeHour" aria-label="Hour"></select>
+                <select class="form-select" id="annTimeHour" aria-label="Hour" onchange="if(this.value && !document.getElementById('annTimeMinute').value) document.getElementById('annTimeMinute').value='00'"></select>
                 <span class="input-group-text px-2">:</span>
                 <select class="form-select" id="annTimeMinute" aria-label="Minute"></select>
                 <select class="form-select" id="annTimeSuffix" style="max-width: 110px;">
@@ -636,6 +636,7 @@
               <input type="file" class="form-control" id="annFile"
                 accept=".pdf,.jpg,.jpeg,.png,.gif,.doc,.docx,.xls,.xlsx">
               <input type="hidden" id="annFileURL">
+              <div id="annExistingFileWrap" class="mt-2 small" style="display: none;"></div>
             </div>
             <!-- แจ้งเตือน LINE -->
             <div class="col-md-12">
@@ -650,7 +651,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-custom" data-bs-dismiss="modal">ยกเลิก</button>
-          <button type="button" class="btn btn-primary-custom" onclick="Announcements.save()">
+          <button type="button" class="btn btn-primary-custom" id="btnSaveAnn" onclick="Announcements.save()">
             <i data-lucide="save" style="width:16px;height:16px;" class="me-2"></i>บันทึก
           </button>
         </div>
@@ -690,7 +691,7 @@
             
             <!-- Conflict alert banner -->
             <div class="col-md-12" id="vehConflictWarning" style="display: none;">
-              <div class="alert alert-warning d-flex align-items-center gap-2 mb-0 py-2 border-0" style="background: var(--accent-tertiary-subtle); color: #a08040; border-radius: var(--radius-md);">
+              <div class="alert alert-warning d-flex align-items-center gap-2 mb-0 py-2 border-0" style="background: var(--accent-tertiary-subtle); color: var(--accent-tertiary-text); border-radius: var(--radius-md);">
                 <i data-lucide="alert-triangle" style="width:16px;height:16px;flex-shrink:0;"></i>
                 <span id="vehConflictWarningText" style="font-size: 13px;"></span>
               </div>
@@ -770,7 +771,7 @@
             </div>
             <!-- Driver conflict alert banner -->
             <div class="col-md-12" id="vehDriverConflictWarning" style="display: none;">
-              <div id="vehDriverConflictAlertBox" class="alert alert-warning d-flex align-items-center gap-2 mb-0 py-2 border-0" style="background: var(--accent-tertiary-subtle); color: #a08040; border-radius: var(--radius-md);">
+              <div id="vehDriverConflictAlertBox" class="alert alert-warning d-flex align-items-center gap-2 mb-0 py-2 border-0" style="background: var(--accent-tertiary-subtle); color: var(--accent-tertiary-text); border-radius: var(--radius-md);">
                 <i data-lucide="alert-triangle" style="width:16px;height:16px;flex-shrink:0;"></i>
                 <span id="vehDriverConflictWarningText" style="font-size: 13px;"></span>
               </div>
@@ -794,7 +795,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-custom" data-bs-dismiss="modal">ยกเลิก</button>
-          <button type="button" class="btn btn-primary-custom" onclick="VehicleLogs.save()">
+          <button type="button" class="btn btn-primary-custom" id="btnSaveVeh" onclick="VehicleLogs.save()">
             <i data-lucide="save" style="width:16px;height:16px;" class="me-2"></i>บันทึก
           </button>
         </div>

@@ -119,6 +119,22 @@ const AppState = {
             }
         });
 
+        // Close mobile drawer on outside click or Escape key
+        document.addEventListener('click', (e) => {
+            const mobileNav = document.getElementById('mobileNav');
+            if (mobileNav && mobileNav.classList.contains('show')) {
+                if (!mobileNav.contains(e.target) && !e.target.closest('.topbar-toggle')) {
+                    mobileNav.classList.remove('show');
+                }
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const mobileNav = document.getElementById('mobileNav');
+                if (mobileNav) mobileNav.classList.remove('show');
+            }
+        });
+
         showApp();
     }
 };
@@ -912,17 +928,25 @@ const Settings = {
             root.style.setProperty('--color-vehicle', this.data.colorVeh);
             console.log("Applied color vehicle:", this.data.colorVeh);
         }
-        if (this.data.colorAnnTime) root.style.setProperty('--color-ann-time', this.data.colorAnnTime);
-        if (this.data.colorAnnLocation) root.style.setProperty('--color-ann-location', this.data.colorAnnLocation);
-        if (this.data.colorAnnCoop) root.style.setProperty('--color-ann-coop', this.data.colorAnnCoop);
-        if (this.data.colorAnnGroup) root.style.setProperty('--color-ann-group', this.data.colorAnnGroup);
-        if (this.data.colorAnnDetail) root.style.setProperty('--color-ann-detail', this.data.colorAnnDetail);
+        const applyTextColorVar = (prop, val) => {
+            if (val && String(val).toLowerCase() !== '#596275') {
+                root.style.setProperty(prop, val);
+            } else {
+                root.style.removeProperty(prop);
+            }
+        };
 
-        if (this.data.colorVehRequestor) root.style.setProperty('--color-veh-requestor', this.data.colorVehRequestor);
-        if (this.data.colorVehDeparture) root.style.setProperty('--color-veh-departure', this.data.colorVehDeparture);
-        if (this.data.colorVehReturn) root.style.setProperty('--color-veh-return', this.data.colorVehReturn);
-        if (this.data.colorVehDestination) root.style.setProperty('--color-veh-destination', this.data.colorVehDestination);
-        if (this.data.colorVehPurpose) root.style.setProperty('--color-veh-purpose', this.data.colorVehPurpose);
+        applyTextColorVar('--color-ann-time', this.data.colorAnnTime);
+        applyTextColorVar('--color-ann-location', this.data.colorAnnLocation);
+        applyTextColorVar('--color-ann-coop', this.data.colorAnnCoop);
+        applyTextColorVar('--color-ann-group', this.data.colorAnnGroup);
+        applyTextColorVar('--color-ann-detail', this.data.colorAnnDetail);
+
+        applyTextColorVar('--color-veh-requestor', this.data.colorVehRequestor);
+        applyTextColorVar('--color-veh-departure', this.data.colorVehDeparture);
+        applyTextColorVar('--color-veh-return', this.data.colorVehReturn);
+        applyTextColorVar('--color-veh-destination', this.data.colorVehDestination);
+        applyTextColorVar('--color-veh-purpose', this.data.colorVehPurpose);
     },
 
     /** Show settings modal and populate current values */
@@ -1401,7 +1425,7 @@ const Announcements = {
             const isPast = Calendar.normalizeDate(item.Date) < today;
 
             return `
-      <div class="list-card fade-in${isPast ? ' row-past' : ''}" style="animation-delay: ${index * 0.05}s">
+      <div class="list-card fade-in${isPast ? ' row-past' : ''}" style="animation-delay: ${Math.min(index * 0.035, 0.35)}s">
         <div class="list-card-header">
           <div class="list-card-title">${escapeHtml(item.Title || '')}</div>
           <span style="color:var(--text-tertiary);font-size:12px;white-space:nowrap">#${index + 1}</span>
@@ -1519,7 +1543,21 @@ const Announcements = {
         document.getElementById('annDetail').value = '';
         document.getElementById('annFile').value = '';
         document.getElementById('annFileURL').value = '';
+        const existingWrap = document.getElementById('annExistingFileWrap');
+        if (existingWrap) {
+            existingWrap.style.display = 'none';
+            existingWrap.innerHTML = '';
+        }
         new bootstrap.Modal(document.getElementById('annFormModal')).show();
+    },
+
+    /** Clear existing file attachment in announcement edit form */
+    clearExistingFile() {
+        document.getElementById('annFileURL').value = '';
+        const existingWrap = document.getElementById('annExistingFileWrap');
+        if (existingWrap) {
+            existingWrap.innerHTML = '<span style="color:var(--text-tertiary);">ยกเลิกไฟล์แนบเดิมแล้ว (กดบันทึกเพื่อยืนยัน)</span>';
+        }
     },
 
     /** Populate hour and minute selects */
@@ -1582,7 +1620,26 @@ const Announcements = {
         document.getElementById('annDetail').value = item.Detail || '';
         document.getElementById('annFile').value = '';
         document.getElementById('annFileURL').value = item.FileURL || '';
+        const existingWrap = document.getElementById('annExistingFileWrap');
+        if (existingWrap) {
+            if (item.FileURL) {
+                existingWrap.style.display = 'flex';
+                existingWrap.className = 'mt-2 small align-items-center gap-2 flex-wrap';
+                existingWrap.innerHTML = `
+                    <a href="${escapeHtml(item.FileURL)}" target="_blank" class="file-link">
+                        <i data-lucide="paperclip" style="width:13px;height:13px;"></i> ดูไฟล์แนบเดิม
+                    </a>
+                    <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" style="min-height:26px;font-size:11.5px;" onclick="Announcements.clearExistingFile()">
+                        <i data-lucide="x" style="width:12px;height:12px;"></i> ลบไฟล์เดิม
+                    </button>
+                `;
+            } else {
+                existingWrap.style.display = 'none';
+                existingWrap.innerHTML = '';
+            }
+        }
         new bootstrap.Modal(document.getElementById('annFormModal')).show();
+        if (window.lucide) lucide.createIcons();
     },
 
     /** Save announcement (add or update) */
@@ -1590,12 +1647,12 @@ const Announcements = {
         const id = document.getElementById('annFormId').value;
         const title = document.getElementById('annTitle').value.trim();
         const date = document.getElementById('annDate').value;
-        // Combine hour and minute
+        // Combine hour and minute (default minute to '00' if hour is selected)
         const hour = document.getElementById('annTimeHour').value;
         const minute = document.getElementById('annTimeMinute').value;
         let time = '';
-        if (hour && minute) {
-            time = `${hour}:${minute}`;
+        if (hour) {
+            time = `${hour}:${minute || '00'}`;
         }
 
         const timeSuffix = document.getElementById('annTimeSuffix').value;
@@ -1616,32 +1673,52 @@ const Announcements = {
             return;
         }
 
-        // Handle file upload if selected
-        if (fileInput.files.length > 0) {
-            showToast('กำลังอัปโหลดไฟล์...', 'info');
-            const uploadResult = await uploadFile(fileInput.files[0]);
-            if (uploadResult.success) {
-                fileURL = uploadResult.fileURL;
-            } else {
-                showToast(uploadResult.error || 'อัปโหลดไฟล์ล้มเหลว', 'error');
-                return;
-            }
+        const saveBtn = document.getElementById('btnSaveAnn');
+        const origBtnHtml = saveBtn ? saveBtn.innerHTML : '';
+        if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>กำลังบันทึก...';
         }
 
-        const action = id ? 'updateAnnouncement' : 'addAnnouncement';
-        const payload = { action, title, date, time, timeSuffix, location, coopParticipation, workGroup, detail, fileURL, sendNotification };
-        if (id) payload.id = id;
+        try {
+            // Handle file upload if selected
+            if (fileInput.files.length > 0) {
+                if (saveBtn) {
+                    saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>กำลังอัปโหลดไฟล์...';
+                }
+                showToast('กำลังอัปโหลดไฟล์...', 'info');
+                const uploadResult = await uploadFile(fileInput.files[0]);
+                if (uploadResult.success) {
+                    fileURL = uploadResult.fileURL;
+                } else {
+                    showToast(uploadResult.error || 'อัปโหลดไฟล์ล้มเหลว', 'error');
+                    return;
+                }
+                if (saveBtn) {
+                    saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>กำลังบันทึก...';
+                }
+            }
 
-        const result = await API.post(payload);
+            const action = id ? 'updateAnnouncement' : 'addAnnouncement';
+            const payload = { action, title, date, time, timeSuffix, location, coopParticipation, workGroup, detail, fileURL, sendNotification };
+            if (id) payload.id = id;
 
-        if (result.success) {
-            showToast(result.message, 'success');
-            bootstrap.Modal.getInstance(document.getElementById('annFormModal')).hide();
-            this.load();
-            Calendar.load(); 
-            Dashboard.load();
-        } else {
-            showToast(result.error, 'error');
+            const result = await API.post(payload);
+
+            if (result.success) {
+                showToast(result.message, 'success');
+                bootstrap.Modal.getInstance(document.getElementById('annFormModal')).hide();
+                await Promise.all([this.load(), Calendar.load()]);
+                Dashboard.load();
+            } else {
+                showToast(result.error, 'error');
+            }
+        } finally {
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = origBtnHtml;
+                if (window.lucide) lucide.createIcons();
+            }
         }
     },
 
@@ -1691,8 +1768,7 @@ const Announcements = {
 
         if (result.success) {
             showToast(result.message, 'success');
-            this.load();
-            Calendar.load();
+            await Promise.all([this.load(), Calendar.load()]);
             Dashboard.load();
         } else {
             showToast(result.error, 'error');
@@ -1782,7 +1858,7 @@ const VehicleLogs = {
             }
 
             return `
-      <div class="list-card border-${statusClass} fade-in${isPast ? ' row-past' : ''}" style="animation-delay: ${index * 0.05}s">
+      <div class="list-card border-${statusClass} fade-in${isPast ? ' row-past' : ''}" style="animation-delay: ${Math.min(index * 0.035, 0.35)}s">
         <div class="list-card-header">
           <div class="list-card-title">${escapeHtml(item.Purpose || '-')}</div>
           <span class="badge-status badge-${statusClass}">${statusLabel}</span>
@@ -1796,7 +1872,7 @@ const VehicleLogs = {
         <div class="list-card-body">
           ผู้ขอ: <strong>${escapeHtml(item.Requestor || item.requestor || '-')}</strong>
           <span style="color:var(--text-tertiary)"> · ${escapeHtml(item.PassengerCount || 1)} คน · พนักงานขับ: ${item.Driver === 'พนักงานขับรถลา' ? '<span style="color:var(--accent-danger);font-weight:bold;">' + escapeHtml(item.Driver) + '</span>' : escapeHtml(item.Driver || '-')}</span>
-          ${item.Status === 'Cancelled' ? `<p class="mt-2 mb-0 p-2 rounded small" style="background: var(--accent-danger-subtle); border-left: 3px solid var(--accent-danger); color: var(--accent-danger);"><i data-lucide="x-circle" style="width:12px;height:12px;display:inline-vertical-align:middle;" class="me-1"></i> <strong>เหตุผลที่ยกเลิก:</strong> ${escapeHtml(item.CancelReason || 'ไม่ระบุ')}</p>` : ''}
+          ${item.Status === 'Cancelled' ? `<p class="mt-2 mb-0 p-2 rounded small" style="background: var(--accent-danger-subtle); border-left: 3px solid var(--accent-danger); color: var(--accent-danger);"><i data-lucide="x-circle" style="width:12px;height:12px;display:inline;vertical-align:middle;" class="me-1"></i> <strong>เหตุผลที่ยกเลิก:</strong> ${escapeHtml(item.CancelReason || 'ไม่ระบุ')}</p>` : ''}
         </div>
         <div class="list-card-footer">
           <span style="font-size:12px;color:var(--text-tertiary)">#${index + 1}</span>
@@ -1975,17 +2051,31 @@ const VehicleLogs = {
         const payload = { action, date, carLicense, purpose, destination, requestor, passengerCount, departureTime, returnTime, mileageStart, mileageEnd, driver, status, sendNotification, cancelReason };
         if (id) payload.id = id;
 
-        const result = await API.post(payload);
+        const saveBtn = document.getElementById('btnSaveVeh');
+        const origBtnHtml = saveBtn ? saveBtn.innerHTML : '';
+        if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>กำลังบันทึก...';
+        }
 
-        if (result.success) {
-            showToast(result.message, 'success');
-            const loadPromise = Calendar.load(); // Start loading immediately
-            bootstrap.Modal.getInstance(document.getElementById('vehFormModal')).hide();
-            this.load();
-            Dashboard.load();
-            await loadPromise; // Ensure it finishes if called from elsewhere
-        } else {
-            showToast(result.error, 'error');
+        try {
+            const result = await API.post(payload);
+
+            if (result.success) {
+                showToast(result.message, 'success');
+                const loadPromise = Calendar.load(); // Start loading immediately
+                bootstrap.Modal.getInstance(document.getElementById('vehFormModal')).hide();
+                await Promise.all([this.load(), loadPromise]);
+                Dashboard.load();
+            } else {
+                showToast(result.error, 'error');
+            }
+        } finally {
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = origBtnHtml;
+                if (window.lucide) lucide.createIcons();
+            }
         }
     },
 
@@ -2037,16 +2127,17 @@ const VehicleLogs = {
             return;
         }
 
+        let cancelReason = '';
+        if (newStatus === 'Cancelled') {
+            const rawReason = prompt('กรุณาระบุเหตุผลในการยกเลิก (ระบุได้สูงสุด 100 ตัวอักษร):');
+            if (rawReason === null) return; // User cancelled prompt — abort without modifying status
+            cancelReason = rawReason.trim().slice(0, 100) || 'ไม่ระบุ';
+        }
+
         // Close current detail modal
         const detailModalEl = document.getElementById('detailModal');
         const detailModalInstance = bootstrap.Modal.getInstance(detailModalEl);
         if (detailModalInstance) detailModalInstance.hide();
-
-        let cancelReason = '';
-        if (newStatus === 'Cancelled') {
-            cancelReason = prompt('กรุณาระบุเหตุผลในการยกเลิก (ระบุได้สูงสุด 100 ตัวอักษร):') || 'ไม่ระบุ';
-            if (cancelReason === null) return; 
-        }
 
         // Build payload from calendar event data (no need for AppState.vehicleLogs)
         const payload = {
@@ -2072,9 +2163,8 @@ const VehicleLogs = {
         const result = await API.post(payload);
 
         if (result.success) {
-            showToast(`เปลี่ยนสถานะเป็น "${newStatus}" สำเร็จ ✅`, 'success');
-            this.load();
-            Calendar.load();
+            showToast(`เปลี่ยนสถานะเป็น "${newStatus}" สำเร็จ`, 'success');
+            await Promise.all([this.load(), Calendar.load()]);
             Dashboard.load();
         } else {
             showToast(result.error || 'เกิดข้อผิดพลาด', 'error');
@@ -2089,8 +2179,7 @@ const VehicleLogs = {
 
         if (result.success) {
             showToast(result.message, 'success');
-            this.load();
-            Calendar.load();
+            await Promise.all([this.load(), Calendar.load()]);
             Dashboard.load();
         } else {
             showToast(result.error, 'error');
@@ -2190,7 +2279,7 @@ const VehicleLogs = {
                         drvAlertBox.style.color = 'var(--accent-danger)';
                     } else {
                         drvAlertBox.style.background = 'var(--accent-tertiary-subtle)';
-                        drvAlertBox.style.color = '#a08040';
+                        drvAlertBox.style.color = 'var(--accent-tertiary-text)';
                     }
                 }
 
@@ -2440,18 +2529,18 @@ const Calendar = {
 
             if (newsEvents.length > 0) {
                 for (let i = 0; i < Math.min(newsEvents.length, 3); i++) {
-                    dotsHtml += `<span class="calendar-event-dot announcement" onclick="Calendar.showGroup('${dateStr}', 'announcement')" title="การปฏิบัติงาน"></span>`;
+                    dotsHtml += `<span class="calendar-event-dot announcement" onclick="Calendar.showGroup('${dateStr}', 'announcement')" title="การปฏิบัติงาน (${newsEvents.length} รายการ)"></span>`;
                 }
                 if (newsEvents.length > 3) {
-                    countsHtml += `<span class="calendar-event-count announcement" onclick="Calendar.showGroup('${dateStr}', 'announcement')">+${newsEvents.length}</span>`;
+                    countsHtml += `<span class="calendar-event-count announcement" onclick="Calendar.showGroup('${dateStr}', 'announcement')" title="การปฏิบัติงานทั้งหมด ${newsEvents.length} รายการ">+${newsEvents.length - 3}</span>`;
                 }
             }
             if (vehicleEvents.length > 0) {
                 for (let i = 0; i < Math.min(vehicleEvents.length, 3); i++) {
-                    dotsHtml += `<span class="calendar-event-dot vehicle" onclick="Calendar.showGroup('${dateStr}', 'vehicle')" title="บันทึกการใช้รถ"></span>`;
+                    dotsHtml += `<span class="calendar-event-dot vehicle" onclick="Calendar.showGroup('${dateStr}', 'vehicle')" title="บันทึกการใช้รถ (${vehicleEvents.length} รายการ)"></span>`;
                 }
                 if (vehicleEvents.length > 3) {
-                    countsHtml += `<span class="calendar-event-count vehicle" onclick="Calendar.showGroup('${dateStr}', 'vehicle')">+${vehicleEvents.length}</span>`;
+                    countsHtml += `<span class="calendar-event-count vehicle" onclick="Calendar.showGroup('${dateStr}', 'vehicle')" title="บันทึกการใช้รถทั้งหมด ${vehicleEvents.length} รายการ">+${vehicleEvents.length - 3}</span>`;
                 }
             }
             if (prebookEvents.length > 0) {
@@ -2782,7 +2871,7 @@ async function uploadFile(file) {
 
 /** Show app section and update UI based on auth state */
 function showApp() {
-    document.getElementById('appSection').style.display = 'flex';
+    document.getElementById('appSection').style.display = 'block';
 
     const user = AppState.user;
     const authLink = document.getElementById('authMenuLink');
@@ -2916,7 +3005,12 @@ function toggleMobileNav() {
 /** Show toast notification */
 function showToast(message, type = 'info') {
     const container = document.getElementById('toastContainer');
-    const iconMap = { success: 'check-circle', error: 'alert-circle', info: 'info' };
+    const iconMap = {
+        success: 'check-circle',
+        error: 'alert-circle',
+        warning: 'alert-triangle',
+        info: 'info'
+    };
     const toast = document.createElement('div');
     toast.className = `toast-custom ${type}`;
     toast.innerHTML = `<i data-lucide="${iconMap[type] || iconMap.info}" style="width:18px;height:18px;flex-shrink:0;"></i><span>${message}</span>`;
@@ -3178,13 +3272,44 @@ function toggleTheme() {
 // ============================================================
 const Dashboard = {
     charts: {},
+    chartFont: "'Inter', 'Noto Sans Thai', sans-serif",
 
     getCSSVar(name) {
         return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#000000';
     },
 
-    load() {
+    async load(forceRefresh = false) {
         if (!AppState.isAdmin()) return;
+
+        const refreshBtn = document.getElementById('dashRefreshBtn');
+        const origBtnHtml = refreshBtn ? refreshBtn.innerHTML : '';
+
+        const needsInitialFetch = (!AppState.announcements || AppState.announcements.length === 0) &&
+                                  (!AppState.vehicleLogs || AppState.vehicleLogs.length === 0);
+
+        if (forceRefresh || needsInitialFetch) {
+            if (refreshBtn && forceRefresh) {
+                refreshBtn.disabled = true;
+                refreshBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> กำลังโหลด...';
+            }
+            try {
+                const [annRes, vehRes] = await Promise.all([
+                    API.get({ action: 'getAnnouncements' }),
+                    API.get({ action: 'getVehicleLogs' })
+                ]);
+                if (annRes.success && annRes.data) AppState.announcements = annRes.data;
+                if (vehRes.success && vehRes.data) AppState.vehicleLogs = vehRes.data;
+                if (forceRefresh && (annRes.success || vehRes.success)) {
+                    showToast('อัปเดตข้อมูลแดชบอร์ดเรียบร้อยแล้ว', 'success');
+                }
+            } finally {
+                if (refreshBtn && forceRefresh) {
+                    refreshBtn.disabled = false;
+                    refreshBtn.innerHTML = origBtnHtml;
+                    if (window.lucide) lucide.createIcons();
+                }
+            }
+        }
 
         // Process existing data
         const announcements = AppState.announcements || [];
@@ -3245,7 +3370,7 @@ const Dashboard = {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { position: 'right', labels: { font: { family: 'Inter' }, color: this.getCSSVar('--text-primary') } }
+                    legend: { position: 'right', labels: { font: { family: this.chartFont }, color: this.getCSSVar('--text-primary') } }
                 }
             }
         });
@@ -3290,11 +3415,11 @@ const Dashboard = {
                 scales: {
                     y: { 
                         beginAtZero: true, 
-                        ticks: { font: { family: 'Inter' }, color: this.getCSSVar('--text-secondary') },
+                        ticks: { font: { family: this.chartFont }, color: this.getCSSVar('--text-secondary') },
                         grid: { color: this.getCSSVar('--border-light') }
                     },
                     x: { 
-                        ticks: { font: { family: 'Inter' }, color: this.getCSSVar('--text-secondary') },
+                        ticks: { font: { family: this.chartFont }, color: this.getCSSVar('--text-secondary') },
                         grid: { color: this.getCSSVar('--border-light') }
                     }
                 }
@@ -3342,11 +3467,11 @@ const Dashboard = {
                 scales: {
                     x: { 
                         beginAtZero: true, 
-                        ticks: { stepSize: 1, font: { family: 'Inter' }, color: this.getCSSVar('--text-secondary') },
+                        ticks: { stepSize: 1, font: { family: this.chartFont }, color: this.getCSSVar('--text-secondary') },
                         grid: { color: this.getCSSVar('--border-light') }
                     },
                     y: { 
-                        ticks: { font: { family: 'Inter' }, color: this.getCSSVar('--text-secondary') },
+                        ticks: { font: { family: this.chartFont }, color: this.getCSSVar('--text-secondary') },
                         grid: { color: this.getCSSVar('--border-light') }
                     }
                 }
@@ -3419,16 +3544,16 @@ const Dashboard = {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { position: 'top', labels: { font: { family: 'Inter' }, color: this.getCSSVar('--text-primary') } }
+                    legend: { position: 'top', labels: { font: { family: this.chartFont }, color: this.getCSSVar('--text-primary') } }
                 },
                 scales: {
                     y: { 
                         beginAtZero: true, 
-                        ticks: { font: { family: 'Inter' }, color: this.getCSSVar('--text-secondary') },
+                        ticks: { font: { family: this.chartFont }, color: this.getCSSVar('--text-secondary') },
                         grid: { color: this.getCSSVar('--border-light') }
                     },
                     x: { 
-                        ticks: { font: { family: 'Inter' }, color: this.getCSSVar('--text-secondary') },
+                        ticks: { font: { family: this.chartFont }, color: this.getCSSVar('--text-secondary') },
                         grid: { color: this.getCSSVar('--border-light') }
                     }
                 }
