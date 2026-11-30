@@ -110,45 +110,14 @@ const AppState = {
             }
         });
 
-        // Setup conflict check listeners
-        ['vehDate', 'vehCarLicense', 'vehDepartureTime', 'vehReturnTime'].forEach(id => {
+        // Setup conflict check listeners (both vehicle and driver)
+        ['vehDate', 'vehCarLicense', 'vehDriver', 'vehDepartureTime', 'vehReturnTime'].forEach(id => {
             const el = document.getElementById(id);
             if (el) {
                 el.addEventListener('change', () => VehicleLogs.checkConflicts());
                 el.addEventListener('input', () => VehicleLogs.checkConflicts());
             }
         });
-
-        // Auto-pairing: Select vehicle -> select assigned driver
-        const carLicenseEl = document.getElementById('vehCarLicense');
-        if (carLicenseEl) {
-            carLicenseEl.addEventListener('change', (e) => {
-                const selectedPlate = e.target.value;
-                const driverEl = document.getElementById('vehDriver');
-                if (selectedPlate && driverEl) {
-                    const pair = Settings.getDriverVehicles().find(item => item.carLicense === selectedPlate);
-                    if (pair && pair.driver) {
-                        driverEl.value = pair.driver;
-                    }
-                }
-            });
-        }
-
-        // Auto-pairing: Select driver -> select assigned vehicle
-        const driverEl = document.getElementById('vehDriver');
-        if (driverEl) {
-            driverEl.addEventListener('change', (e) => {
-                const selectedDriver = e.target.value;
-                const carLicenseEl = document.getElementById('vehCarLicense');
-                if (selectedDriver && carLicenseEl && selectedDriver !== 'ผู้ขอใช้รถขับเอง' && selectedDriver !== 'พนักงานขับรถลา') {
-                    const pair = Settings.getDriverVehicles().find(item => item.driver === selectedDriver);
-                    if (pair && pair.carLicense) {
-                        carLicenseEl.value = pair.carLicense;
-                        VehicleLogs.checkConflicts();
-                    }
-                }
-            });
-        }
 
         showApp();
     }
@@ -662,29 +631,82 @@ const Auth = {
 const Settings = {
     data: {},
 
-    /** Default drivers and assigned vehicle license plates */
-    DEFAULT_DRIVERS: [
-        { driver: 'อธิกร (ต้อย) 0897535598', carLicense: 'ขม 8601 รย' },
-        { driver: 'สังเวียน (ปัน) 0958480428', carLicense: 'ขต 9095 รย' },
-        { driver: 'สมเกียรติ (เงาะ) 0813935098', carLicense: 'กว 1045 รย' },
-        { driver: 'ชัยมงคล (มงคล) 0652727512', carLicense: 'นค 2286 รย (รถตู้)' }
+    /** Default independent lists of vehicles and drivers */
+    DEFAULT_VEHICLES_LIST: [
+        'ขม 8601 รย',
+        'ขต 9095 รย',
+        'กว 1045 รย',
+        'นค 2286 รย (รถตู้)'
     ],
 
-    /** Get list of drivers and assigned vehicle license plates */
-    getDriverVehicles() {
+    DEFAULT_DRIVERS_LIST: [
+        'อธิกร (ต้อย) 0897535598',
+        'สังเวียน (ปัน) 0958480428',
+        'สมเกียรติ (เงาะ) 0813935098',
+        'ชัยมงคล (มงคล) 0652727512'
+    ],
+
+    /** Get list of vehicle license plates (with backward compatibility for legacy driverVehicles) */
+    getVehicles() {
+        if (this.data && this.data.vehicles !== undefined && this.data.vehicles !== '') {
+            try {
+                const parsed = typeof this.data.vehicles === 'string'
+                    ? JSON.parse(this.data.vehicles)
+                    : this.data.vehicles;
+                if (Array.isArray(parsed)) {
+                    const cleaned = [...new Set(parsed.map(v => String(v || '').trim()).filter(Boolean))];
+                    if (cleaned.length > 0) return cleaned;
+                }
+            } catch (e) {
+                console.warn('Failed to parse vehicles setting:', e);
+            }
+        }
+        // Fallback: migrate from legacy paired driverVehicles setting if present
         if (this.data && this.data.driverVehicles) {
             try {
                 const parsed = typeof this.data.driverVehicles === 'string'
                     ? JSON.parse(this.data.driverVehicles)
                     : this.data.driverVehicles;
                 if (Array.isArray(parsed) && parsed.length > 0) {
-                    return parsed;
+                    const legacyCars = [...new Set(parsed.map(item => String(item.carLicense || '').trim()).filter(Boolean))];
+                    if (legacyCars.length > 0) return legacyCars;
                 }
             } catch (e) {
-                console.warn('Failed to parse driverVehicles setting:', e);
+                console.warn('Failed to parse legacy driverVehicles setting for vehicles:', e);
             }
         }
-        return JSON.parse(JSON.stringify(this.DEFAULT_DRIVERS));
+        return [...this.DEFAULT_VEHICLES_LIST];
+    },
+
+    /** Get list of drivers (with backward compatibility for legacy driverVehicles) */
+    getDrivers() {
+        if (this.data && this.data.drivers !== undefined && this.data.drivers !== '') {
+            try {
+                const parsed = typeof this.data.drivers === 'string'
+                    ? JSON.parse(this.data.drivers)
+                    : this.data.drivers;
+                if (Array.isArray(parsed)) {
+                    return [...new Set(parsed.map(d => String(d || '').trim()).filter(Boolean))];
+                }
+            } catch (e) {
+                console.warn('Failed to parse drivers setting:', e);
+            }
+        }
+        // Fallback: migrate from legacy paired driverVehicles setting if present
+        if (this.data && this.data.driverVehicles) {
+            try {
+                const parsed = typeof this.data.driverVehicles === 'string'
+                    ? JSON.parse(this.data.driverVehicles)
+                    : this.data.driverVehicles;
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    const legacyDrivers = [...new Set(parsed.map(item => String(item.driver || '').trim()).filter(Boolean))];
+                    if (legacyDrivers.length > 0) return legacyDrivers;
+                }
+            } catch (e) {
+                console.warn('Failed to parse legacy driverVehicles setting for drivers:', e);
+            }
+        }
+        return [...this.DEFAULT_DRIVERS_LIST];
     },
 
     /**
@@ -991,10 +1013,11 @@ const Settings = {
 };
 
 // ============================================================
-// 🚗 DRIVER & VEHICLE SETTINGS MODULE
+// 🚗 DRIVER & VEHICLE SETTINGS MODULE (INDEPENDENT LISTS)
 // ============================================================
 const DriverVehicleSettings = {
-    items: [],
+    vehicles: [],
+    drivers: [],
 
     showModal() {
         if (!AppState.isAdmin()) {
@@ -1002,9 +1025,10 @@ const DriverVehicleSettings = {
             return;
         }
 
-        // Load items from settings
-        this.items = JSON.parse(JSON.stringify(Settings.getDriverVehicles()));
-        this.renderTable();
+        // Load independent lists from settings
+        this.vehicles = [...Settings.getVehicles()];
+        this.drivers = [...Settings.getDrivers()];
+        this.renderLists();
 
         // Hide settings modal if currently open
         const settingsModalEl = document.getElementById('settingsModal');
@@ -1020,76 +1044,123 @@ const DriverVehicleSettings = {
         setTimeout(() => { if (window.lucide) lucide.createIcons(); }, 50);
     },
 
-    renderTable() {
-        const tbody = document.getElementById('driverVehicleTableBody');
-        if (!tbody) return;
+    renderLists() {
+        const vehTbody = document.getElementById('vehicleManageTableBody');
+        const drvTbody = document.getElementById('driverManageTableBody');
+        const vehBadge = document.getElementById('vehicleCountBadge');
+        const drvBadge = document.getElementById('driverCountBadge');
 
-        if (this.items.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted py-3">ยังไม่มีข้อมูลคนขับและรถ กดปุ่ม "เพิ่มคนขับและรถ" เพื่อเริ่มต้น</td></tr>`;
-            return;
+        if (vehBadge) vehBadge.textContent = `${this.vehicles.length} คัน`;
+        if (drvBadge) drvBadge.textContent = `${this.drivers.length} คน`;
+
+        if (vehTbody) {
+            if (this.vehicles.length === 0) {
+                vehTbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted py-3 small">ยังไม่มีรายการรถ กดปุ่ม "+ เพิ่มรถ" เพื่อเริ่มต้น</td></tr>`;
+            } else {
+                vehTbody.innerHTML = this.vehicles.map((plate, idx) => `
+                    <tr data-veh-index="${idx}">
+                        <td class="text-center text-muted fw-bold small">${idx + 1}</td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm vehicle-license-input"
+                                value="${escapeHtml(plate || '')}"
+                                placeholder="เช่น ขม 8601 รย หรือ นค 2286 รย (รถตู้)"
+                                onchange="DriverVehicleSettings.updateVehicle(${idx}, this.value)">
+                        </td>
+                        <td class="text-center">
+                            <button type="button" class="btn btn-outline-danger btn-sm p-1"
+                                onclick="DriverVehicleSettings.removeVehicle(${idx})" title="ลบทะเบียนรถนี้">
+                                <i data-lucide="trash-2" style="width:14px;height:14px;"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
         }
 
-        tbody.innerHTML = this.items.map((item, idx) => `
-            <tr data-index="${idx}">
-                <td class="text-center text-muted fw-bold">${idx + 1}</td>
-                <td>
-                    <input type="text" class="form-control form-control-sm driver-name-input" 
-                        value="${escapeHtml(item.driver || '')}" 
-                        placeholder="ชื่อ-สกุล และเบอร์โทร เช่น อธิกร (ต้อย) 0897535598"
-                        onchange="DriverVehicleSettings.updateItem(${idx}, 'driver', this.value)">
-                </td>
-                <td>
-                    <input type="text" class="form-control form-control-sm car-license-input" 
-                        value="${escapeHtml(item.carLicense || '')}" 
-                        placeholder="เลขทะเบียนรถ เช่น ขม 8601 รย"
-                        onchange="DriverVehicleSettings.updateItem(${idx}, 'carLicense', this.value)">
-                </td>
-                <td class="text-center">
-                    <button type="button" class="btn btn-outline-danger btn-sm p-1" 
-                        onclick="DriverVehicleSettings.removeRow(${idx})" title="ลบแถวนี้">
-                        <i data-lucide="trash-2" style="width:15px;height:15px;"></i>
-                    </button>
-                </td>
-            </tr>
-        `).join('');
+        if (drvTbody) {
+            if (this.drivers.length === 0) {
+                drvTbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted py-3 small">ยังไม่มีรายชื่อคนขับ กดปุ่ม "+ เพิ่มคนขับ" เพื่อเพิ่มรายชื่อ</td></tr>`;
+            } else {
+                drvTbody.innerHTML = this.drivers.map((drv, idx) => `
+                    <tr data-drv-index="${idx}">
+                        <td class="text-center text-muted fw-bold small">${idx + 1}</td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm driver-name-input"
+                                value="${escapeHtml(drv || '')}"
+                                placeholder="เช่น อธิกร (ต้อย) 0897535598"
+                                onchange="DriverVehicleSettings.updateDriver(${idx}, this.value)">
+                        </td>
+                        <td class="text-center">
+                            <button type="button" class="btn btn-outline-danger btn-sm p-1"
+                                onclick="DriverVehicleSettings.removeDriver(${idx})" title="ลบคนขับนี้">
+                                <i data-lucide="trash-2" style="width:14px;height:14px;"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+        }
 
         if (window.lucide) lucide.createIcons();
     },
 
-    updateItem(index, key, value) {
-        if (this.items[index]) {
-            this.items[index][key] = value.trim();
+    updateVehicle(index, value) {
+        if (index >= 0 && index < this.vehicles.length) {
+            this.vehicles[index] = value.trim();
+        }
+    },
+
+    updateDriver(index, value) {
+        if (index >= 0 && index < this.drivers.length) {
+            this.drivers[index] = value.trim();
         }
     },
 
     syncFromDOM() {
-        const rows = document.querySelectorAll('#driverVehicleTableBody tr');
-        rows.forEach((row, idx) => {
-            const driverInput = row.querySelector('.driver-name-input');
-            const carInput = row.querySelector('.car-license-input');
-            if (driverInput && carInput && this.items[idx]) {
-                this.items[idx].driver = driverInput.value.trim();
-                this.items[idx].carLicense = carInput.value.trim();
-            }
-        });
+        const vehInputs = document.querySelectorAll('#vehicleManageTableBody .vehicle-license-input');
+        if (vehInputs.length > 0 || this.vehicles.length === 0) {
+            this.vehicles = Array.from(vehInputs).map(el => el.value.trim());
+        }
+
+        const drvInputs = document.querySelectorAll('#driverManageTableBody .driver-name-input');
+        if (drvInputs.length > 0 || this.drivers.length === 0) {
+            this.drivers = Array.from(drvInputs).map(el => el.value.trim());
+        }
     },
 
-    addRow(driver = '', carLicense = '') {
+    addVehicle(plate = '') {
         this.syncFromDOM();
-        this.items.push({ driver, carLicense });
-        this.renderTable();
+        this.vehicles.push(plate);
+        this.renderLists();
+        const inputs = document.querySelectorAll('#vehicleManageTableBody .vehicle-license-input');
+        if (inputs.length > 0) inputs[inputs.length - 1].focus();
     },
 
-    removeRow(index) {
+    removeVehicle(index) {
         this.syncFromDOM();
-        this.items.splice(index, 1);
-        this.renderTable();
+        this.vehicles.splice(index, 1);
+        this.renderLists();
+    },
+
+    addDriver(driverName = '') {
+        this.syncFromDOM();
+        this.drivers.push(driverName);
+        this.renderLists();
+        const inputs = document.querySelectorAll('#driverManageTableBody .driver-name-input');
+        if (inputs.length > 0) inputs[inputs.length - 1].focus();
+    },
+
+    removeDriver(index) {
+        this.syncFromDOM();
+        this.drivers.splice(index, 1);
+        this.renderLists();
     },
 
     resetDefaults() {
-        if (confirm('คุณต้องการคืนค่าเริ่มต้นรายการคนขับและทะเบียนรถ (4 รายการมาตรฐาน) หรือไม่?')) {
-            this.items = JSON.parse(JSON.stringify(Settings.DEFAULT_DRIVERS));
-            this.renderTable();
+        if (confirm('คุณต้องการคืนค่าเริ่มต้นรายการทะเบียนรถและรายชื่อคนขับหรือไม่?')) {
+            this.vehicles = [...Settings.DEFAULT_VEHICLES_LIST];
+            this.drivers = [...Settings.DEFAULT_DRIVERS_LIST];
+            this.renderLists();
         }
     },
 
@@ -1098,23 +1169,27 @@ const DriverVehicleSettings = {
 
         this.syncFromDOM();
 
-        if (this.items.length === 0) {
-            showToast('กรุณาระบุข้อมูลคนขับและทะเบียนรถอย่างน้อย 1 รายการ', 'warning');
+        if (this.vehicles.length === 0) {
+            showToast('กรุณาระบุเลขทะเบียนรถอย่างน้อย 1 คัน', 'warning');
             return;
         }
 
-        // Validate that all fields have values
-        for (let i = 0; i < this.items.length; i++) {
-            const item = this.items[i];
-            if (!item.driver) {
-                showToast(`กรุณากรอกชื่อคนขับในแถวที่ ${i + 1}`, 'warning');
-                return;
-            }
-            if (!item.carLicense) {
+        for (let i = 0; i < this.vehicles.length; i++) {
+            if (!this.vehicles[i]) {
                 showToast(`กรุณากรอกเลขทะเบียนรถในแถวที่ ${i + 1}`, 'warning');
                 return;
             }
         }
+
+        for (let i = 0; i < this.drivers.length; i++) {
+            if (!this.drivers[i]) {
+                showToast(`กรุณากรอกชื่อพนักงานขับรถในแถวที่ ${i + 1}`, 'warning');
+                return;
+            }
+        }
+
+        const uniqueVehicles = [...new Set(this.vehicles)];
+        const uniqueDrivers = [...new Set(this.drivers)];
 
         const btn = document.getElementById('btnSaveDriverVehicles');
         const origHtml = btn.innerHTML;
@@ -1127,24 +1202,26 @@ const DriverVehicleSettings = {
                 username: AppState.user ? AppState.user.username : '',
                 password: AppState.user ? AppState.user.password : '',
                 settings: {
-                    driverVehicles: JSON.stringify(this.items)
+                    vehicles: JSON.stringify(uniqueVehicles),
+                    drivers: JSON.stringify(uniqueDrivers)
                 }
             };
 
             const result = await API.post(payload);
             if (result.success) {
-                showToast('บันทึกข้อมูลคนขับและเลขทะเบียนรถสำเร็จ', 'success');
-                Settings.data.driverVehicles = JSON.stringify(this.items);
+                showToast('บันทึกรายการทะเบียนรถและรายชื่อคนขับสำเร็จ', 'success');
+                Settings.data.vehicles = JSON.stringify(uniqueVehicles);
+                Settings.data.drivers = JSON.stringify(uniqueDrivers);
                 VehicleLogs.populateCarAndDriverOptions();
 
                 const modalEl = document.getElementById('driverVehicleModal');
                 const modal = bootstrap.Modal.getInstance(modalEl);
                 if (modal) modal.hide();
             } else {
-                showToast(result.error || 'เกิดข้อผิดพลาดในการบันทึก', 'danger');
+                showToast(result.error || 'เกิดข้อผิดพลาดในการบันทึก', 'error');
             }
         } catch (error) {
-            showToast('เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + error.message, 'danger');
+            showToast('เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + error.message, 'error');
         } finally {
             btn.disabled = false;
             btn.innerHTML = origHtml;
@@ -1765,9 +1842,8 @@ const VehicleLogs = {
         setTimeout(() => { if (window.lucide) lucide.createIcons(); }, 10);
     },
 
-    /** Populate car licenses and driver options dynamically from settings */
+    /** Populate car licenses and driver options independently from settings */
     populateCarAndDriverOptions(selectedCar = '', selectedDriver = '') {
-        const list = Settings.getDriverVehicles();
         const carSelect = document.getElementById('vehCarLicense');
         const driverSelect = document.getElementById('vehDriver');
         if (!carSelect || !driverSelect) return;
@@ -1777,7 +1853,7 @@ const VehicleLogs = {
         if (!selectedDriver && driverSelect.value) selectedDriver = driverSelect.value;
 
         // Build Car License options
-        const carLicenses = [...new Set(list.map(item => item.carLicense).filter(Boolean))];
+        const carLicenses = [...Settings.getVehicles()];
         if (selectedCar && !carLicenses.includes(selectedCar)) {
             carLicenses.push(selectedCar);
         }
@@ -1789,19 +1865,19 @@ const VehicleLogs = {
         carSelect.innerHTML = carHtml;
         if (selectedCar) carSelect.value = selectedCar;
 
-        // Build Driver options
-        const drivers = [...new Set(list.map(item => item.driver).filter(Boolean))];
+        // Build Driver options (independent of vehicle license plates)
+        const drivers = [...Settings.getDrivers()];
         if (selectedDriver && !drivers.includes(selectedDriver) && selectedDriver !== 'ผู้ขอใช้รถขับเอง' && selectedDriver !== 'พนักงานขับรถลา') {
             drivers.push(selectedDriver);
         }
 
         let driverHtml = '<option value="" selected disabled>เลือกพนักงานขับรถ</option>';
         drivers.forEach(driver => {
-            const assigned = list.find(item => item.driver === driver);
-            const carInfo = assigned && assigned.carLicense ? ` (รถ: ${assigned.carLicense})` : '';
-            driverHtml += `<option value="${escapeHtml(driver)}">${escapeHtml(driver + carInfo)}</option>`;
+            driverHtml += `<option value="${escapeHtml(driver)}">${escapeHtml(driver)}</option>`;
         });
-        driverHtml += `<option disabled>──────────</option>`;
+        if (drivers.length > 0) {
+            driverHtml += `<option disabled>──────────</option>`;
+        }
         driverHtml += `<option value="ผู้ขอใช้รถขับเอง">ผู้ขอใช้รถขับเอง</option>`;
         driverHtml += `<option value="พนักงานขับรถลา">พนักงานขับรถลา</option>`;
         driverSelect.innerHTML = driverHtml;
@@ -1810,7 +1886,7 @@ const VehicleLogs = {
 
     /** Show add form modal */
     showAdd() {
-        this.populateCarAndDriverOptions();
+        this.populateCarAndDriverOptions('', '');
 
         document.getElementById('vehFormTitle').textContent = 'เพิ่มบันทึกการใช้รถ';
         document.getElementById('vehFormId').value = '';
@@ -1828,6 +1904,8 @@ const VehicleLogs = {
         document.getElementById('vehCancelReason').value = '';
         document.getElementById('vehCancelReasonGroup').style.display = 'none';
         document.getElementById('vehConflictWarning').style.display = 'none';
+        const drvWarn = document.getElementById('vehDriverConflictWarning');
+        if (drvWarn) drvWarn.style.display = 'none';
         new bootstrap.Modal(document.getElementById('vehFormModal')).show();
     },
 
@@ -2019,40 +2097,115 @@ const VehicleLogs = {
         }
     },
 
-    /** Check booking conflicts in real-time */
+    /** Check booking conflicts in real-time (both vehicle and driver) */
     checkConflicts() {
         const date = document.getElementById('vehDate').value;
         const carLicense = document.getElementById('vehCarLicense').value;
+        const driver = document.getElementById('vehDriver').value;
+        const depInput = document.getElementById('vehDepartureTime').value;
+        const retInput = document.getElementById('vehReturnTime').value;
         const formId = document.getElementById('vehFormId').value;
+
         const warningDiv = document.getElementById('vehConflictWarning');
         const warningText = document.getElementById('vehConflictWarningText');
+        const drvWarningDiv = document.getElementById('vehDriverConflictWarning');
+        const drvAlertBox = document.getElementById('vehDriverConflictAlertBox');
+        const drvWarningText = document.getElementById('vehDriverConflictWarningText');
 
+        const toMinutes = (t) => {
+            const parsed = parseTimeForInput(t);
+            if (!parsed || !parsed.includes(':')) return null;
+            const [h, m] = parsed.split(':').map(Number);
+            return (isNaN(h) || isNaN(m)) ? null : h * 60 + m;
+        };
+
+        const formDepMin = toMinutes(depInput);
+        const formRetMin = toMinutes(retInput);
+        const isOverlapping = (c) => {
+            const cDep = toMinutes(c.DepartureTime);
+            const cRet = toMinutes(c.ReturnTime);
+            if (formDepMin !== null && formRetMin !== null && cDep !== null && cRet !== null && formDepMin < formRetMin && cDep < cRet) {
+                return formDepMin < cRet && cDep < formRetMin;
+            }
+            return false;
+        };
+
+        // 1. Check Vehicle Conflict
         if (!date || !carLicense) {
-            warningDiv.style.display = 'none';
-            return;
-        }
-
-        const conflicts = AppState.vehicleLogs.filter(v => {
-            return Calendar.normalizeDate(v.Date) === date &&
-                   v.CarLicense === carLicense &&
-                   v.ID !== formId &&
-                   v.Status !== 'Cancelled';
-        });
-
-        if (conflicts.length > 0) {
-            const conflictDetails = conflicts.map(c => {
-                const dep = formatTime(c.DepartureTime);
-                const ret = formatTime(c.ReturnTime);
-                const req = escapeHtml(c.Requestor || c.requestor || '-');
-                return `${dep} - ${ret} น. (${req})`;
-            }).join(', ');
-
-            warningText.innerHTML = `⚠️ <strong>รถติดจองในวันที่เลือก:</strong> ทะเบียน ${escapeHtml(carLicense)} มีคิวจองเวลา: ${conflictDetails}`;
-            warningDiv.style.display = 'block';
-            if (window.lucide) lucide.createIcons();
+            if (warningDiv) warningDiv.style.display = 'none';
         } else {
-            warningDiv.style.display = 'none';
+            const carConflicts = AppState.vehicleLogs.filter(v => {
+                return Calendar.normalizeDate(v.Date) === date &&
+                       v.CarLicense === carLicense &&
+                       v.ID !== formId &&
+                       v.Status !== 'Cancelled';
+            });
+
+            if (carConflicts.length > 0 && warningDiv && warningText) {
+                const hasExactOverlap = carConflicts.some(isOverlapping);
+                const conflictDetails = carConflicts.map(c => {
+                    const dep = formatTime(c.DepartureTime);
+                    const ret = formatTime(c.ReturnTime);
+                    const req = escapeHtml(c.Requestor || c.requestor || '-');
+                    const drv = c.Driver ? ` · คนขับ: ${escapeHtml(c.Driver)}` : '';
+                    return `${dep} - ${ret} น. (${req}${drv})`;
+                }).join(', ');
+
+                const prefix = hasExactOverlap
+                    ? '⚠️ <strong>เวลาชนกัน! รถติดจองในช่วงเวลานี้:</strong>'
+                    : '⚠️ <strong>รถมีคิวจองในวันที่เลือก:</strong>';
+
+                warningText.innerHTML = `${prefix} ทะเบียน ${escapeHtml(carLicense)} มีคิวจองเวลา: ${conflictDetails}`;
+                warningDiv.style.display = 'block';
+            } else if (warningDiv) {
+                warningDiv.style.display = 'none';
+            }
         }
+
+        // 2. Check Driver Conflict (for rotating drivers across vehicles)
+        const nonPersonDrivers = ['ผู้ขอใช้รถขับเอง', 'พนักงานขับรถลา'];
+        if (!date || !driver || nonPersonDrivers.includes(driver)) {
+            if (drvWarningDiv) drvWarningDiv.style.display = 'none';
+        } else {
+            const drvConflicts = AppState.vehicleLogs.filter(v => {
+                return Calendar.normalizeDate(v.Date) === date &&
+                       v.Driver === driver &&
+                       v.ID !== formId &&
+                       v.Status !== 'Cancelled';
+            });
+
+            if (drvConflicts.length > 0 && drvWarningDiv && drvWarningText) {
+                const hasExactOverlap = drvConflicts.some(isOverlapping);
+                const drvDetails = drvConflicts.map(c => {
+                    const dep = formatTime(c.DepartureTime);
+                    const ret = formatTime(c.ReturnTime);
+                    const plate = escapeHtml(c.CarLicense || 'ไม่ระบุทะเบียน');
+                    const req = escapeHtml(c.Requestor || c.requestor || '-');
+                    return `${dep} - ${ret} น. ขับรถ <strong>${plate}</strong> (${req})`;
+                }).join(', ');
+
+                if (drvAlertBox) {
+                    if (hasExactOverlap) {
+                        drvAlertBox.style.background = 'var(--accent-danger-subtle)';
+                        drvAlertBox.style.color = 'var(--accent-danger)';
+                    } else {
+                        drvAlertBox.style.background = 'var(--accent-tertiary-subtle)';
+                        drvAlertBox.style.color = '#a08040';
+                    }
+                }
+
+                const prefix = hasExactOverlap
+                    ? '⚠️ <strong>เวลาชนกัน! คนขับติดภารกิจขับรถคันอื่น:</strong>'
+                    : '⚠️ <strong>คนขับมีคิวงานในวันที่เลือก (โปรดตรวจสอบเวลาเวียนรถ):</strong>';
+
+                drvWarningText.innerHTML = `${prefix} ${escapeHtml(driver)} มีคิวเวลา: ${drvDetails}`;
+                drvWarningDiv.style.display = 'block';
+            } else if (drvWarningDiv) {
+                drvWarningDiv.style.display = 'none';
+            }
+        }
+
+        if (window.lucide) lucide.createIcons();
     },
 
     /** Adjust passenger count using stepper */
