@@ -609,7 +609,7 @@ const Auth = {
         // Reset form
         document.getElementById('loginUsername').value = '';
         document.getElementById('loginPassword').value = '';
-        new bootstrap.Modal(document.getElementById('loginModal')).show();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('loginModal')).show();
     },
 
     /** Handle login/logout click */
@@ -1008,7 +1008,7 @@ const Settings = {
         document.getElementById('settingColorVehDestination').value = this.data.colorVehDestination || '#596275';
         document.getElementById('settingColorVehPurpose').value = this.data.colorVehPurpose || '#596275';
 
-        new bootstrap.Modal(document.getElementById('settingsModal')).show();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('settingsModal')).show();
     },
 
     /** Save settings to API and apply immediately */
@@ -1529,7 +1529,8 @@ const Announcements = {
         }
 
         document.getElementById('detailModalTitle').textContent = item.Title;
-        document.getElementById('detailModalBody').innerHTML = `
+        const detailBody = document.getElementById('detailModalBody');
+        detailBody.innerHTML = `
       <p><strong>เรื่อง:</strong> ${escapeHtml(item.Title || '-')}</p>
       <p><strong>วันที่:</strong> ${formatThaiDate(item.Date)}</p>
       <p><strong>เวลา:</strong> ${timeDisplay}</p>
@@ -1549,8 +1550,8 @@ const Announcements = {
             modalDialog.classList.remove('modal-xl');
             modalDialog.classList.add('modal-lg');
         }
-        new bootstrap.Modal(modalEl).show();
-        if (window.lucide) lucide.createIcons();
+        renderLucideIcons(detailBody);
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
     },
 
     /** Show add form modal */
@@ -1578,7 +1579,7 @@ const Announcements = {
             existingWrap.style.display = 'none';
             existingWrap.innerHTML = '';
         }
-        new bootstrap.Modal(document.getElementById('annFormModal')).show();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('annFormModal')).show();
     },
 
     /** Clear existing file attachment in announcement edit form */
@@ -1668,7 +1669,7 @@ const Announcements = {
                 existingWrap.innerHTML = '';
             }
         }
-        new bootstrap.Modal(document.getElementById('annFormModal')).show();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('annFormModal')).show();
         if (window.lucide) lucide.createIcons();
     },
 
@@ -2748,6 +2749,7 @@ const VehicleLogs = {
 const Calendar = {
     currentDate: new Date(),
     events: [],
+    eventsByDate: new Map(),
     lastOpenedGroup: null, // { dateStr, type }
     _lastLoadPromise: null,
 
@@ -2893,6 +2895,18 @@ const Calendar = {
                     }
                 });
             }
+
+            // Pre-index events by date for O(1) lookup in render(), showGroup(), and showDayVehicle()
+            this.eventsByDate = new Map();
+            for (let i = 0; i < this.events.length; i++) {
+                const ev = this.events[i];
+                let list = this.eventsByDate.get(ev.date);
+                if (!list) {
+                    list = [];
+                    this.eventsByDate.set(ev.date, list);
+                }
+                list.push(ev);
+            }
             return true;
         })();
 
@@ -2915,14 +2929,6 @@ const Calendar = {
         const daysInMonth = new Date(year, month + 1, 0).getDate();
         const daysInPrevMonth = new Date(year, month, 0).getDate();
 
-        // Build events map: 'YYYY-MM-DD' -> [events]
-        const eventsMap = {};
-        this.events.forEach(ev => {
-            const key = ev.date;
-            if (!eventsMap[key]) eventsMap[key] = [];
-            eventsMap[key].push(ev);
-        });
-
         let html = '';
 
         // Day names header
@@ -2940,7 +2946,7 @@ const Calendar = {
         for (let d = 1; d <= daysInMonth; d++) {
             const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
             const isToday = d === today.getDate() && month === today.getMonth() && year === today.getFullYear();
-            const dayEvents = eventsMap[dateStr] || [];
+            const dayEvents = this.eventsByDate.get(dateStr) || [];
 
             const newsEvents = dayEvents.filter(e => e.type === 'announcement');
             const vehicleEvents = dayEvents.filter(e => e.type === 'vehicle');
@@ -3032,8 +3038,8 @@ const Calendar = {
 
     /** Show grouped events in modal */
     showGroup(dateStr, type) {
-        // Prevent bubbling if called from onclick directly (though in HTML we passed string values)
-        if (event) event.stopPropagation();
+        // Prevent bubbling if called from onclick directly
+        if (typeof event !== 'undefined' && event) event.stopPropagation();
 
         this.lastOpenedGroup = { dateStr, type };
 
@@ -3050,11 +3056,13 @@ const Calendar = {
 
         const modalTitle = `${thaiDate} - ${typeName}`;
 
-        // Filter events
-        const groupEvents = this.events.filter(ev => ev.date === dateStr && ev.type === type);
+        // O(1) lookup by date, then filter only that day's events
+        const dayEvents = this.eventsByDate.get(dateStr) || [];
+        const groupEvents = dayEvents.filter(ev => ev.type === type);
 
         const modalEl = document.getElementById('detailModal');
         const modalDialog = modalEl.querySelector('.modal-dialog');
+        const modalBody = document.getElementById('detailModalBody');
 
         if (type === 'announcement') {
             modalEl.classList.remove('vehicle-modal');
@@ -3092,7 +3100,7 @@ const Calendar = {
             html += '</div>';
 
             document.getElementById('detailModalTitle').textContent = modalTitle;
-            document.getElementById('detailModalBody').innerHTML = html;
+            modalBody.innerHTML = html;
         } else {
             modalEl.classList.add('vehicle-modal');
             if (modalDialog) {
@@ -3114,11 +3122,12 @@ const Calendar = {
             }
 
             document.getElementById('detailModalTitle').textContent = modalTitle;
-            document.getElementById('detailModalBody').innerHTML = html;
+            modalBody.innerHTML = html;
         }
 
-        new bootstrap.Modal(modalEl).show();
-        if (window.lucide) lucide.createIcons();
+        // Convert icons strictly inside modalBody BEFORE showing modal to prevent mid-animation reflow/lag
+        renderLucideIcons(modalBody);
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
     },
 
     /** Helper to render a vehicle card in 2-column grid */
@@ -3225,7 +3234,7 @@ const Calendar = {
 
     /** Show all vehicle-related events for a day in modal */
     showDayVehicle(dateStr) {
-        if (event) event.stopPropagation();
+        if (typeof event !== 'undefined' && event) event.stopPropagation();
 
         this.lastOpenedGroup = { dateStr, type: 'vehicleDay' };
 
@@ -3237,10 +3246,12 @@ const Calendar = {
         const modalTitle = `${thaiDate} - บันทึกการใช้รถ`;
 
         const vehicleTypes = ['vehicle', 'prebook', 'cancelled'];
-        const groupEvents = this.events.filter(ev => ev.date === dateStr && vehicleTypes.includes(ev.type));
+        const dayEvents = this.eventsByDate.get(dateStr) || [];
+        const groupEvents = dayEvents.filter(ev => vehicleTypes.includes(ev.type));
 
         const modalEl = document.getElementById('detailModal');
         const modalDialog = modalEl.querySelector('.modal-dialog');
+        const modalBody = document.getElementById('detailModalBody');
         modalEl.classList.add('vehicle-modal');
         if (modalDialog) {
             modalDialog.classList.remove('modal-lg');
@@ -3261,9 +3272,11 @@ const Calendar = {
         }
 
         document.getElementById('detailModalTitle').textContent = modalTitle;
-        document.getElementById('detailModalBody').innerHTML = html;
-        new bootstrap.Modal(modalEl).show();
-        if (window.lucide) lucide.createIcons();
+        modalBody.innerHTML = html;
+
+        // Convert icons strictly inside modalBody BEFORE showing modal to prevent mid-animation reflow/lag
+        renderLucideIcons(modalBody);
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }
 };
 
@@ -3603,6 +3616,20 @@ function loadingHTML() {
 /** Empty state HTML */
 function emptyHTML(message) {
     return `<div class="empty-state"><i data-lucide="inbox" style="width:48px;height:48px;"></i><p>${message}</p></div>`;
+}
+
+/** Render Lucide icons scoped to a container when provided to avoid full-document DOM scans */
+function renderLucideIcons(rootEl = null) {
+    if (!window.lucide) return;
+    if (rootEl) {
+        try {
+            window.lucide.createIcons({ icons: window.lucide.icons, root: rootEl });
+            return;
+        } catch (e) {
+            // Fallback if Lucide build does not support root option
+        }
+    }
+    window.lucide.createIcons();
 }
 
 /** Escape HTML special characters */
@@ -4448,7 +4475,7 @@ const UserManager = {
 
         document.getElementById('userModalRole').value = 'Admin';
 
-        new bootstrap.Modal(document.getElementById('userModal')).show();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('userModal')).show();
         if (window.lucide) lucide.createIcons();
     },
 
@@ -4479,7 +4506,7 @@ const UserManager = {
 
         document.getElementById('userModalRole').value = user.role || 'Admin';
 
-        new bootstrap.Modal(document.getElementById('userModal')).show();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('userModal')).show();
         if (window.lucide) lucide.createIcons();
     },
 

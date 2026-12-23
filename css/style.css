@@ -212,7 +212,8 @@ body {
     background-image:
         radial-gradient(ellipse 75% 45% at 50% -10%, var(--accent-primary-subtle), transparent 70%),
         radial-gradient(ellipse 55% 35% at 90% 0%, var(--accent-tertiary-subtle), transparent 65%);
-    background-attachment: fixed;
+    background-repeat: no-repeat;
+    background-size: 100% 560px;
     color: var(--text-primary);
     min-height: 100vh;
     overflow-x: hidden;
@@ -1281,10 +1282,25 @@ body {
     vertical-align: 0.15em;
 }
 
-/* ============ MODALS (Luxury Dialogs & Frosted Backdrop) ============ */
+/* ============ MODALS (Luxury Dialogs) ============ */
+.modal-backdrop.fade {
+    transition: opacity 0.08s ease-out;
+}
+
 .modal-backdrop.show {
-    opacity: 0.45;
-    backdrop-filter: blur(4px);
+    opacity: 0.48;
+}
+
+[data-theme="dark"] .modal-backdrop.show {
+    opacity: 0.65;
+}
+
+.modal.fade {
+    transition: opacity 0.14s ease-out;
+}
+
+.modal.fade .modal-dialog {
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .modal-content {
@@ -1402,6 +1418,7 @@ body {
     justify-content: space-between;
     transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
     box-shadow: var(--shadow-xs);
+    contain: layout style;
 }
 
 .vehicle-modal-card:hover {
@@ -1713,6 +1730,7 @@ body {
     min-width: var(--calendar-min-width, 100%);
     padding: 12px 14px 18px;
     gap: 6px;
+    contain: layout style;
 }
 
 .calendar-day-name {
@@ -1744,6 +1762,7 @@ body {
     position: relative;
     background: var(--bg-elevated);
     box-shadow: var(--shadow-xs);
+    touch-action: manipulation;
 }
 
 .calendar-day:hover {
@@ -1813,6 +1832,7 @@ body {
     transition: transform var(--transition-fast), box-shadow var(--transition-fast);
     position: relative;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+    touch-action: manipulation;
 }
 
 /* Enlarge invisible clickable area around dot */
@@ -1852,6 +1872,7 @@ body {
     cursor: pointer;
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.14);
     transition: transform var(--transition-fast), filter var(--transition-fast);
+    touch-action: manipulation;
 }
 
 .calendar-event-count:hover {
@@ -2755,7 +2776,7 @@ body {
         display: flex;
         align-items: flex-end;
         transform: translateY(100%);
-        transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .modal.show .modal-dialog {
