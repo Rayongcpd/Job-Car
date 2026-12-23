@@ -3400,3 +3400,324 @@ body {
         font-size: 11px;
     }
 }
+
+/* ============================================================
+   📋 VEHICLE REQUEST QUICK COPY & REUSE PANEL
+   ============================================================ */
+.veh-copy-panel {
+    background: var(--bg-subtle);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+}
+
+.veh-copy-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
+.veh-copy-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-heading);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--accent-primary);
+}
+
+.veh-copy-hint {
+    font-size: 11.5px;
+    color: var(--text-tertiary);
+}
+
+.veh-copy-search-wrap {
+    margin-bottom: 10px;
+}
+
+.veh-copy-results {
+    max-height: 220px;
+    overflow-y: auto;
+    margin-top: 6px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-sm);
+}
+
+.veh-copy-result-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border-light);
+    padding: 9px 12px;
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
+    color: var(--text-primary);
+}
+
+.veh-copy-result-item:last-child {
+    border-bottom: none;
+}
+
+.veh-copy-result-item:hover,
+.veh-copy-result-item:focus-visible {
+    background: var(--accent-primary-subtle);
+    outline: none;
+}
+
+.veh-copy-result-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 2px;
+}
+
+.veh-copy-result-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.35;
+}
+
+.veh-copy-result-badge {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: var(--radius-full);
+    background: var(--accent-primary-subtle);
+    color: var(--accent-primary);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.veh-copy-result-badge.single {
+    background: var(--bg-subtle);
+    color: var(--text-secondary);
+}
+
+.veh-copy-result-meta {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    line-height: 1.35;
+}
+
+.veh-copy-empty {
+    padding: 12px;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--text-tertiary);
+}
+
+.veh-copy-chips-wrap {
+    margin-top: 2px;
+}
+
+.veh-copy-chips-label {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+}
+
+.veh-copy-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.veh-copy-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-full);
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-primary);
+    box-shadow: var(--shadow-xs);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    max-width: 100%;
+    text-align: left;
+}
+
+.veh-copy-chip:hover,
+.veh-copy-chip:focus-visible {
+    background: var(--accent-primary-subtle);
+    border-color: rgba(212, 107, 74, 0.45);
+    color: var(--accent-primary);
+    transform: translateY(-1px);
+    outline: none;
+}
+
+.veh-copy-chip-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.veh-copy-arrow {
+    color: var(--accent-primary);
+    font-weight: 600;
+}
+
+.veh-copy-count {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: var(--radius-full);
+    background: var(--accent-primary-subtle);
+    color: var(--accent-primary);
+    flex-shrink: 0;
+}
+
+/* Copied Feedback Banner */
+.veh-copied-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: var(--radius-md);
+    background: var(--accent-secondary-subtle);
+    border: 1px solid rgba(73, 120, 98, 0.28);
+    color: var(--accent-secondary);
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+.veh-copied-banner-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.veh-copied-reset-btn {
+    padding: 3px 9px !important;
+    font-size: 11.5px !important;
+    min-height: 28px !important;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* Smart Inline Requestor Suggestions */
+.veh-inline-suggestions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.veh-inline-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+}
+
+.veh-inline-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: var(--radius-full);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-light);
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.veh-inline-chip:hover,
+.veh-inline-chip:focus-visible {
+    background: var(--accent-primary-subtle);
+    border-color: rgba(212, 107, 74, 0.4);
+    color: var(--accent-primary);
+    outline: none;
+}
+
+/* Subtle Field Highlights after Copy */
+@keyframes vehCopiedPulse {
+    0% {
+        box-shadow: 0 0 0 3px rgba(73, 120, 98, 0.28);
+        border-color: var(--accent-secondary) !important;
+    }
+    100% {
+        box-shadow: var(--shadow-xs);
+    }
+}
+
+@keyframes vehAttentionPulse {
+    0% {
+        box-shadow: 0 0 0 3px rgba(196, 149, 69, 0.34);
+        border-color: var(--accent-tertiary) !important;
+    }
+    100% {
+        box-shadow: var(--shadow-xs);
+    }
+}
+
+.veh-field-copied {
+    animation: vehCopiedPulse 1.3s ease-out;
+}
+
+.veh-field-attention {
+    animation: vehAttentionPulse 1.3s ease-out;
+}
+
+/* Dark Theme Overrides */
+[data-theme="dark"] .veh-copy-panel {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: var(--border-medium);
+}
+
+[data-theme="dark"] .veh-copied-banner {
+    background: rgba(109, 168, 140, 0.14);
+    border-color: rgba(109, 168, 140, 0.34);
+    color: #9dd4b9;
+}
+
+[data-theme="dark"] .veh-copy-chip:hover,
+[data-theme="dark"] .veh-inline-chip:hover {
+    border-color: rgba(230, 134, 102, 0.5);
+}
+
+@media (max-width: 576px) {
+    .veh-copy-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+    }
+
+    .veh-copy-chip {
+        padding: 6px 12px;
+        font-size: 12.5px;
+    }
+
+    .veh-copied-banner {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .veh-copied-reset-btn {
+        align-self: flex-end;
+    }
+}

@@ -808,6 +808,49 @@
         </div>
         <div class="modal-body">
           <input type="hidden" id="vehFormId">
+
+          <!-- Quick Copy from Previous Requests (Add mode only) -->
+          <div id="vehCopyPanel" class="veh-copy-panel mb-3" style="display: none;">
+            <div class="veh-copy-header">
+              <div class="veh-copy-title">
+                <i data-lucide="copy" style="width:14px;height:14px;"></i>
+                <span>ดึงข้อมูลจากรายการเดิม (คนเดิม / สถานที่เดิม)</span>
+              </div>
+              <span class="veh-copy-hint">เว้นว่างรถและคนขับเพื่อตรวจความพร้อมใหม่</span>
+            </div>
+            <div class="veh-copy-search-wrap" id="vehCopySearchWrap">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-transparent border-end-0 text-muted">
+                  <i data-lucide="search" style="width:13px;height:13px;"></i>
+                </span>
+                <input type="text" class="form-control form-control-sm border-start-0 ps-0" id="vehCopySearchInput"
+                  placeholder="ค้นหาชื่อผู้ขอ, สถานที่ หรือจุดประสงค์..." autocomplete="off"
+                  oninput="VehicleLogs.filterCopyTemplates(this.value)"
+                  onfocus="VehicleLogs.filterCopyTemplates(this.value)">
+                <button type="button" class="btn btn-outline-secondary" id="vehCopySearchClear" style="display: none;"
+                  onclick="VehicleLogs.clearCopySearch()" title="ล้างคำค้นหา">
+                  <i data-lucide="x" style="width:13px;height:13px;"></i>
+                </button>
+              </div>
+              <div id="vehCopySearchResults" class="veh-copy-results" style="display: none;"></div>
+            </div>
+            <div id="vehCopyQuickChipsWrap" class="veh-copy-chips-wrap">
+              <div class="veh-copy-chips-label">รายการที่ใช้บ่อย / ล่าสุด:</div>
+              <div id="vehCopyQuickChips" class="veh-copy-chips"></div>
+            </div>
+          </div>
+
+          <!-- Copied Feedback Banner -->
+          <div id="vehCopiedBanner" class="veh-copied-banner mb-3" style="display: none;">
+            <div class="veh-copied-banner-info">
+              <i data-lucide="check-circle-2" style="width:16px;height:16px;flex-shrink:0;"></i>
+              <span id="vehCopiedBannerText"></span>
+            </div>
+            <button type="button" class="btn btn-outline-custom btn-sm veh-copied-reset-btn" onclick="VehicleLogs.resetCopiedForm()">
+              <i data-lucide="rotate-ccw" style="width:12px;height:12px;"></i> ล้างค่า
+            </button>
+          </div>
+
           <div class="row g-3">
             <!-- Section 1: ข้อมูลยานพาหนะและการเดินทาง -->
             <div class="col-md-12">
@@ -872,6 +915,7 @@
             <div class="col-md-7 col-sm-12">
               <label class="form-label" style="color:var(--text-secondary)">ผู้ขอใช้รถ / กลุ่มงาน *</label>
               <input type="text" class="form-control" id="vehRequestor" placeholder="ระบุชื่อผู้ขอ หรือ กลุ่มงาน">
+              <div id="vehRequestorSuggestions" class="veh-inline-suggestions" style="display: none;"></div>
             </div>
             <div class="col-md-5 col-sm-12">
               <label class="form-label" style="color:var(--text-secondary)">จำนวนผู้โดยสาร *</label>

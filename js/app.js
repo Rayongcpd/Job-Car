@@ -79,6 +79,11 @@ const AppState = {
 
         // Handle Return to Calendar Group Modal after closing vehicle form
         document.getElementById('vehFormModal').addEventListener('hidden.bs.modal', async () => {
+            const copyResults = document.getElementById('vehCopySearchResults');
+            if (copyResults) copyResults.style.display = 'none';
+            const reqSug = document.getElementById('vehRequestorSuggestions');
+            if (reqSug) reqSug.style.display = 'none';
+
             if (VehicleLogs.editFromCalendar) {
                 VehicleLogs.editFromCalendar = false;
                 
@@ -119,7 +124,14 @@ const AppState = {
             }
         });
 
-        // Close mobile drawer on outside click or Escape key
+        // Setup inline requestor suggestions (Add mode only)
+        const vehReqEl = document.getElementById('vehRequestor');
+        if (vehReqEl) {
+            vehReqEl.addEventListener('input', () => VehicleLogs.updateRequestorSuggestions());
+            vehReqEl.addEventListener('focus', () => VehicleLogs.updateRequestorSuggestions());
+        }
+
+        // Close mobile drawer and quick copy dropdown on outside click or Escape key
         document.addEventListener('click', (e) => {
             const mobileNav = document.getElementById('mobileNav');
             if (mobileNav && mobileNav.classList.contains('show')) {
@@ -132,10 +144,20 @@ const AppState = {
                     closeMobileNav();
                 }
             }
+
+            const copyWrap = document.getElementById('vehCopySearchWrap');
+            const copyResults = document.getElementById('vehCopySearchResults');
+            if (copyResults && copyResults.style.display !== 'none' && copyWrap && !copyWrap.contains(e.target)) {
+                copyResults.style.display = 'none';
+            }
         });
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 closeMobileNav();
+                const copyResults = document.getElementById('vehCopySearchResults');
+                if (copyResults) copyResults.style.display = 'none';
+                const reqSug = document.getElementById('vehRequestorSuggestions');
+                if (reqSug) reqSug.style.display = 'none';
             }
         });
 
@@ -1789,6 +1811,8 @@ const Announcements = {
 // ============================================================
 const VehicleLogs = {
     editFromCalendar: false,
+    copyTemplates: [],
+    _highlightTimer: null,
 
     /** Fetch and render all vehicle logs */
     async load() {
@@ -1887,6 +1911,9 @@ const VehicleLogs = {
           <div class="list-card-actions">
             ${quickStatusHtml}
             ${AppState.isAdmin() ? `
+            <button class="btn btn-outline-custom btn-sm" onclick="VehicleLogs.showDuplicate('${escapeHtml(item.ID)}')" title="คัดลอกไปสร้างรายการใหม่">
+              <i data-lucide="copy" style="width:14px;height:14px;"></i>
+            </button>
             <button class="btn btn-outline-custom btn-sm" onclick="ExportUtils.printVehicleForm('${item.ID}')" title="พิมพ์ใบขออนุญาต">
               <i data-lucide="printer" style="width:14px;height:14px;"></i>
             </button>
@@ -1968,6 +1995,360 @@ const VehicleLogs = {
         if (selectedDriver) driverSelect.value = selectedDriver;
     },
 
+    /** Build grouped copy templates by unique (requestor + destination) excluding cancelled logs */
+    buildCopyTemplates() {
+        const logs = AppState.vehicleLogs || [];
+        const norm = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        const groups = new Map();
+
+        logs.forEach((item, index) => {
+            if (!item || item.Status === 'Cancelled') return;
+            const requestor = String(item.Requestor || item.requestor || '').trim();
+            const destination = String(item.Destination || '').trim();
+            if (!requestor || !destination) return;
+
+            const key = `${norm(requestor)}||${norm(destination)}`;
+            const dateStr = Calendar.normalizeDate(item.Date) || '';
+            const timestamp = String(item.Timestamp || '');
+
+            if (!groups.has(key)) {
+                groups.set(key, {
+                    key,
+                    requestor,
+                    destination,
+                    purpose: String(item.Purpose || '').trim(),
+                    passengerCount: item.PassengerCount || 1,
+                    departureTime: item.DepartureTime || '',
+                    returnTime: item.ReturnTime || '',
+                    latestDate: dateStr,
+                    latestTimestamp: timestamp,
+                    latestIndex: index,
+                    latestItem: item,
+                    count: 1
+                });
+            } else {
+                const g = groups.get(key);
+                g.count += 1;
+
+                const isNewerDate = dateStr && (!g.latestDate || dateStr > g.latestDate);
+                const isSameDateNewerTs = dateStr === g.latestDate && (
+                    (timestamp && g.latestTimestamp && timestamp > g.latestTimestamp) ||
+                    (!timestamp && !g.latestTimestamp && index < g.latestIndex)
+                );
+
+                if (isNewerDate || isSameDateNewerTs) {
+                    g.requestor = requestor;
+                    g.destination = destination;
+                    g.purpose = String(item.Purpose || '').trim();
+                    g.passengerCount = item.PassengerCount || 1;
+                    g.departureTime = item.DepartureTime || '';
+                    g.returnTime = item.ReturnTime || '';
+                    g.latestDate = dateStr;
+                    g.latestTimestamp = timestamp;
+                    g.latestIndex = index;
+                    g.latestItem = item;
+                }
+            }
+        });
+
+        const sorted = Array.from(groups.values()).sort((a, b) => {
+            if (b.count !== a.count) return b.count - a.count;
+            if (b.latestDate !== a.latestDate) return b.latestDate.localeCompare(a.latestDate);
+            return b.latestTimestamp.localeCompare(a.latestTimestamp);
+        });
+
+        this.copyTemplates = sorted.map((t, idx) => ({ ...t, _idx: idx }));
+        return this.copyTemplates;
+    },
+
+    /** Render the Quick Copy panel (top 5 frequent/recent templates) */
+    renderCopyPanel() {
+        const panel = document.getElementById('vehCopyPanel');
+        const chipsWrap = document.getElementById('vehCopyQuickChipsWrap');
+        const chipsEl = document.getElementById('vehCopyQuickChips');
+        const searchInput = document.getElementById('vehCopySearchInput');
+        const clearBtn = document.getElementById('vehCopySearchClear');
+        const resultsEl = document.getElementById('vehCopySearchResults');
+
+        if (!panel) return;
+
+        const templates = this.buildCopyTemplates();
+
+        if (searchInput) searchInput.value = '';
+        if (clearBtn) clearBtn.style.display = 'none';
+        if (resultsEl) {
+            resultsEl.style.display = 'none';
+            resultsEl.innerHTML = '';
+        }
+
+        if (templates.length === 0) {
+            panel.style.display = 'none';
+            return;
+        }
+
+        panel.style.display = 'block';
+        if (chipsWrap && chipsEl) {
+            const topItems = templates.slice(0, 5);
+            chipsEl.innerHTML = topItems.map(t => {
+                const tooltip = `${t.requestor} → ${t.destination}${t.purpose ? ` (${t.purpose})` : ''}`;
+                const countBadge = t.count > 1 ? `<span class="veh-copy-count">×${t.count}</span>` : '';
+                return `<button type="button" class="veh-copy-chip" onclick="VehicleLogs.applyTemplateByIndex(${t._idx})" title="${escapeHtml(tooltip)}">
+                    <span class="veh-copy-chip-text">${escapeHtml(truncate(t.requestor, 22))} <span class="veh-copy-arrow">→</span> ${escapeHtml(truncate(t.destination, 24))}</span>
+                    ${countBadge}
+                </button>`;
+            }).join('');
+            chipsWrap.style.display = 'block';
+        }
+
+        if (window.lucide) lucide.createIcons();
+    },
+
+    /** Filter copy templates from search input */
+    filterCopyTemplates(query) {
+        const clearBtn = document.getElementById('vehCopySearchClear');
+        const resultsEl = document.getElementById('vehCopySearchResults');
+        const trimmed = String(query || '').trim().toLowerCase();
+
+        if (clearBtn) clearBtn.style.display = trimmed ? 'inline-flex' : 'none';
+        if (!resultsEl) return;
+
+        if (!trimmed) {
+            resultsEl.style.display = 'none';
+            resultsEl.innerHTML = '';
+            return;
+        }
+
+        const matches = this.copyTemplates.filter(t => {
+            return t.requestor.toLowerCase().includes(trimmed) ||
+                   t.destination.toLowerCase().includes(trimmed) ||
+                   t.purpose.toLowerCase().includes(trimmed);
+        }).slice(0, 8);
+
+        if (matches.length === 0) {
+            resultsEl.innerHTML = `<div class="veh-copy-empty">ไม่พบรายการที่ตรงกับคำค้นหา</div>`;
+        } else {
+            resultsEl.innerHTML = matches.map(t => {
+                const timeRange = (t.departureTime || t.returnTime)
+                    ? `${formatTime(t.departureTime)} - ${formatTime(t.returnTime)}`
+                    : 'ไม่ระบุเวลา';
+                const countText = t.count > 1 ? `<span class="veh-copy-result-badge">เคยใช้ ${t.count} ครั้ง</span>` : `<span class="veh-copy-result-badge single">ล่าสุด</span>`;
+                return `<button type="button" class="veh-copy-result-item" onclick="VehicleLogs.applyTemplateByIndex(${t._idx})">
+                    <div class="veh-copy-result-top">
+                        <span class="veh-copy-result-title">${escapeHtml(t.requestor)} <span class="veh-copy-arrow">→</span> ${escapeHtml(t.destination)}</span>
+                        ${countText}
+                    </div>
+                    <div class="veh-copy-result-meta">
+                        ${t.purpose ? `<span>${escapeHtml(truncate(t.purpose, 56))}</span>` : '<span>ไม่ระบุจุดประสงค์</span>'}
+                        <span>· ${escapeHtml(t.passengerCount || 1)} คน · ${escapeHtml(timeRange)}</span>
+                    </div>
+                </button>`;
+            }).join('');
+        }
+
+        resultsEl.style.display = 'block';
+        if (window.lucide) lucide.createIcons();
+    },
+
+    /** Clear Quick Copy search input */
+    clearCopySearch() {
+        const searchInput = document.getElementById('vehCopySearchInput');
+        const clearBtn = document.getElementById('vehCopySearchClear');
+        const resultsEl = document.getElementById('vehCopySearchResults');
+        if (searchInput) {
+            searchInput.value = '';
+            searchInput.focus();
+        }
+        if (clearBtn) clearBtn.style.display = 'none';
+        if (resultsEl) {
+            resultsEl.style.display = 'none';
+            resultsEl.innerHTML = '';
+        }
+    },
+
+    /** Apply a template from this.copyTemplates by index */
+    applyTemplateByIndex(idx) {
+        const t = this.copyTemplates[idx];
+        if (!t) return;
+        this.applyCopyData(t.latestItem, { count: t.count });
+
+        const searchInput = document.getElementById('vehCopySearchInput');
+        const clearBtn = document.getElementById('vehCopySearchClear');
+        const resultsEl = document.getElementById('vehCopySearchResults');
+        const reqSug = document.getElementById('vehRequestorSuggestions');
+        if (searchInput) searchInput.value = '';
+        if (clearBtn) clearBtn.style.display = 'none';
+        if (resultsEl) {
+            resultsEl.style.display = 'none';
+            resultsEl.innerHTML = '';
+        }
+        if (reqSug) reqSug.style.display = 'none';
+    },
+
+    /** Apply copied trip data while intentionally leaving car license and driver BLANK */
+    applyCopyData(item, options = {}) {
+        if (!item) return;
+
+        const req = String(item.Requestor || item.requestor || '').trim();
+        const dest = String(item.Destination || '').trim();
+
+        // Populate reusable trip details
+        document.getElementById('vehPurpose').value = item.Purpose || '';
+        document.getElementById('vehDestination').value = item.Destination || '';
+        document.getElementById('vehRequestor').value = req;
+        document.getElementById('vehPassengerCount').value = item.PassengerCount || 1;
+        document.getElementById('vehDepartureTime').value = parseTimeForInput(item.DepartureTime);
+        document.getElementById('vehReturnTime').value = parseTimeForInput(item.ReturnTime);
+
+        // Intentionally leave car license & driver BLANK so admin verifies availability
+        document.getElementById('vehFormId').value = '';
+        document.getElementById('vehCarLicense').value = '';
+        document.getElementById('vehDriver').value = '';
+        document.getElementById('vehStatus').value = 'Approved';
+        document.getElementById('vehCancelReason').value = '';
+        document.getElementById('vehCancelReasonGroup').style.display = 'none';
+        const notifEl = document.getElementById('vehSendNotification');
+        if (notifEl) notifEl.checked = false;
+
+        const dateEl = document.getElementById('vehDate');
+        if (dateEl && (options.resetDate || !dateEl.value)) {
+            dateEl.value = new Date().toISOString().split('T')[0];
+        }
+
+        // Clear conflict warnings
+        const warnEl = document.getElementById('vehConflictWarning');
+        if (warnEl) warnEl.style.display = 'none';
+        const drvWarnEl = document.getElementById('vehDriverConflictWarning');
+        if (drvWarnEl) drvWarnEl.style.display = 'none';
+        this.checkConflicts();
+
+        // Show feedback banner
+        const banner = document.getElementById('vehCopiedBanner');
+        const bannerText = document.getElementById('vehCopiedBannerText');
+        if (banner && bannerText) {
+            bannerText.innerHTML = `ดึงข้อมูล "<strong>${escapeHtml(req || '-')}</strong> → <strong>${escapeHtml(dest || '-')}</strong>" แล้ว — กรุณาตรวจสอบวันที่ และเลือกทะเบียนรถ/พนักงานขับรถ`;
+            banner.style.display = 'flex';
+        }
+
+        // Subtle brief highlight on copied vs attention fields
+        const copiedIds = ['vehPurpose', 'vehDestination', 'vehRequestor', 'vehPassengerCount', 'vehDepartureTime', 'vehReturnTime'];
+        const attentionIds = ['vehDate', 'vehCarLicense', 'vehDriver'];
+
+        if (this._highlightTimer) clearTimeout(this._highlightTimer);
+        copiedIds.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.classList.remove('veh-field-copied');
+                void el.offsetWidth;
+                el.classList.add('veh-field-copied');
+            }
+        });
+        attentionIds.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.classList.remove('veh-field-attention');
+                void el.offsetWidth;
+                el.classList.add('veh-field-attention');
+            }
+        });
+        this._highlightTimer = setTimeout(() => {
+            copiedIds.forEach(id => document.getElementById(id)?.classList.remove('veh-field-copied'));
+            attentionIds.forEach(id => document.getElementById(id)?.classList.remove('veh-field-attention'));
+        }, 1400);
+
+        if (window.lucide) lucide.createIcons();
+    },
+
+    /** Reset fields filled by copy back to blank Add mode */
+    resetCopiedForm() {
+        document.getElementById('vehPurpose').value = '';
+        document.getElementById('vehDestination').value = '';
+        document.getElementById('vehRequestor').value = '';
+        document.getElementById('vehPassengerCount').value = '1';
+        document.getElementById('vehDepartureTime').value = '';
+        document.getElementById('vehReturnTime').value = '';
+        document.getElementById('vehCarLicense').value = '';
+        document.getElementById('vehDriver').value = '';
+        document.getElementById('vehStatus').value = 'Approved';
+        document.getElementById('vehCancelReason').value = '';
+        document.getElementById('vehCancelReasonGroup').style.display = 'none';
+        const notifEl = document.getElementById('vehSendNotification');
+        if (notifEl) notifEl.checked = false;
+
+        const banner = document.getElementById('vehCopiedBanner');
+        if (banner) banner.style.display = 'none';
+        const reqSug = document.getElementById('vehRequestorSuggestions');
+        if (reqSug) reqSug.style.display = 'none';
+
+        document.getElementById('vehFormTitle').textContent = 'เพิ่มบันทึกการใช้รถ';
+        this.checkConflicts();
+        document.getElementById('vehRequestor')?.focus();
+    },
+
+    /** Show smart inline destination suggestions when typing requestor in Add mode */
+    updateRequestorSuggestions() {
+        const container = document.getElementById('vehRequestorSuggestions');
+        const formId = document.getElementById('vehFormId')?.value;
+        if (!container) return;
+
+        if (formId || !this.copyTemplates || this.copyTemplates.length === 0) {
+            container.style.display = 'none';
+            container.innerHTML = '';
+            return;
+        }
+
+        const query = String(document.getElementById('vehRequestor')?.value || '').trim().toLowerCase();
+        const currentDest = String(document.getElementById('vehDestination')?.value || '').trim().toLowerCase();
+        if (!query) {
+            container.style.display = 'none';
+            container.innerHTML = '';
+            return;
+        }
+
+        const matches = this.copyTemplates.filter(t => t.requestor.toLowerCase().includes(query)).slice(0, 4);
+        if (
+            matches.length === 0 ||
+            (matches.length === 1 && matches[0].requestor.toLowerCase() === query && matches[0].destination.toLowerCase() === currentDest)
+        ) {
+            container.style.display = 'none';
+            container.innerHTML = '';
+            return;
+        }
+
+        const chips = matches.map(t => {
+            const countBadge = t.count > 1 ? `<span class="veh-copy-count">×${t.count}</span>` : '';
+            const title = `${t.requestor} → ${t.destination}${t.purpose ? ` (${t.purpose})` : ''}`;
+            return `<button type="button" class="veh-inline-chip" onclick="VehicleLogs.applyTemplateByIndex(${t._idx})" title="${escapeHtml(title)}">
+                <span>${escapeHtml(truncate(t.destination, 28))}</span>
+                ${countBadge}
+            </button>`;
+        }).join('');
+
+        container.innerHTML = `<span class="veh-inline-label"><i data-lucide="history" style="width:12px;height:12px;"></i> พบประวัติเดิม:</span>${chips}`;
+        container.style.display = 'flex';
+        if (window.lucide) lucide.createIcons();
+    },
+
+    /** Open Add modal pre-filled from an existing log ID (car & driver left blank) */
+    showDuplicate(id) {
+        const item = AppState.vehicleLogs.find(v => v.ID === id);
+        if (!item) {
+            showToast('ไม่พบรายการที่ต้องการคัดลอก', 'error');
+            return;
+        }
+
+        // Close detail modal if open
+        const detailModalEl = document.getElementById('detailModal');
+        if (detailModalEl) {
+            const detailModalInstance = bootstrap.Modal.getInstance(detailModalEl);
+            if (detailModalInstance) detailModalInstance.hide();
+        }
+
+        this.editFromCalendar = false;
+        this.showAdd();
+        document.getElementById('vehFormTitle').textContent = 'เพิ่มบันทึกการใช้รถ (คัดลอกข้อมูลเดิม)';
+        this.applyCopyData(item, { resetDate: true });
+    },
+
     /** Show add form modal */
     showAdd() {
         this.populateCarAndDriverOptions('', '');
@@ -1987,10 +2368,34 @@ const VehicleLogs = {
         document.getElementById('vehStatus').value = 'Approved';
         document.getElementById('vehCancelReason').value = '';
         document.getElementById('vehCancelReasonGroup').style.display = 'none';
+        const notifEl = document.getElementById('vehSendNotification');
+        if (notifEl) notifEl.checked = false;
         document.getElementById('vehConflictWarning').style.display = 'none';
         const drvWarn = document.getElementById('vehDriverConflictWarning');
         if (drvWarn) drvWarn.style.display = 'none';
-        new bootstrap.Modal(document.getElementById('vehFormModal')).show();
+        const banner = document.getElementById('vehCopiedBanner');
+        if (banner) banner.style.display = 'none';
+        const reqSug = document.getElementById('vehRequestorSuggestions');
+        if (reqSug) reqSug.style.display = 'none';
+
+        this.renderCopyPanel();
+
+        // Lazy-fetch vehicle logs if cache is empty so Quick Copy panel populates in Add mode
+        if (!AppState.vehicleLogs || AppState.vehicleLogs.length === 0) {
+            API.get({ action: 'getVehicleLogs' }, { silent: true }).then(result => {
+                if (result && result.success && Array.isArray(result.data)) {
+                    AppState.vehicleLogs = result.data;
+                    const formIdEl = document.getElementById('vehFormId');
+                    if (formIdEl && !formIdEl.value) {
+                        this.renderCopyPanel();
+                        this.updateRequestorSuggestions();
+                    }
+                }
+            }).catch(() => {});
+        }
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('vehFormModal')).show();
+        if (window.lucide) lucide.createIcons();
     },
 
     /** Show edit form modal */
@@ -2004,6 +2409,16 @@ const VehicleLogs = {
         const detailModalEl = document.getElementById('detailModal');
         const detailModalInstance = bootstrap.Modal.getInstance(detailModalEl);
         if (detailModalInstance) detailModalInstance.hide();
+
+        // Hide copy UI in Edit mode
+        const copyPanel = document.getElementById('vehCopyPanel');
+        if (copyPanel) copyPanel.style.display = 'none';
+        const copiedBanner = document.getElementById('vehCopiedBanner');
+        if (copiedBanner) copiedBanner.style.display = 'none';
+        const copyResults = document.getElementById('vehCopySearchResults');
+        if (copyResults) copyResults.style.display = 'none';
+        const reqSug = document.getElementById('vehRequestorSuggestions');
+        if (reqSug) reqSug.style.display = 'none';
 
         // Populate options with existing car and driver preserved
         this.populateCarAndDriverOptions(item.CarLicense || '', item.Driver || '');
@@ -2028,7 +2443,7 @@ const VehicleLogs = {
         document.getElementById('vehCancelReason').value = item.CancelReason || '';
         document.getElementById('vehCancelReasonGroup').style.display = status === 'Cancelled' ? 'block' : 'none';
         document.getElementById('vehConflictWarning').style.display = 'none';
-        new bootstrap.Modal(document.getElementById('vehFormModal')).show();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('vehFormModal')).show();
         this.checkConflicts();
     },
 
@@ -2753,9 +3168,14 @@ const Calendar = {
                             </ul>
                         </div>
                     </div>
-                    <button class="btn btn-primary btn-sm px-3 d-flex align-items-center gap-1" onclick="VehicleLogs.showEdit('${ev.id}', true)" style="font-size:0.75em; padding: 3px 12px; border-radius: 20px;">
-                        <i data-lucide="pencil" style="width:12px;height:12px;"></i> แก้ไข
-                    </button>
+                    <div class="d-flex align-items-center gap-1">
+                        <button class="btn btn-outline-custom btn-sm px-2 d-flex align-items-center gap-1" onclick="VehicleLogs.showDuplicate('${escapeHtml(ev.id)}')" title="คัดลอกไปสร้างรายการใหม่" style="font-size:0.75em; padding: 3px 10px; border-radius: 20px;">
+                            <i data-lucide="copy" style="width:12px;height:12px;"></i> คัดลอก
+                        </button>
+                        <button class="btn btn-primary btn-sm px-3 d-flex align-items-center gap-1" onclick="VehicleLogs.showEdit('${escapeHtml(ev.id)}', true)" style="font-size:0.75em; padding: 3px 12px; border-radius: 20px;">
+                            <i data-lucide="pencil" style="width:12px;height:12px;"></i> แก้ไข
+                        </button>
+                    </div>
                 </div>`;
         }
 
